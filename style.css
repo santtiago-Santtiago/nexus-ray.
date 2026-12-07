@@ -205,3 +205,72 @@ button:active {
     padding-top: 30px;
   }
 }
+/* NEXUS RAY - PROFUNDIDAD 3D */
+
+#level {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+  background: radial-gradient(
+    ellipse at center,
+    #183b59 0%,
+    #101c30 55%,
+    #080d18 100%
+  );
+}
+
+#board {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(55deg) rotateZ(45deg);
+  border: 3px solid #3ca9df;
+  background: linear-gradient(145deg, #274968, #091525);
+  box-shadow:
+    0 25px 0 #10263c,
+    0 35px 0 #0b192a,
+    0 45px 0 #06101c,
+    0 60px 45px #000c;
+}
+
+#board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 2px solid #28658e;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #193954, #071321);
+  transform: translate3d(0, 18px, -30px);
+  box-shadow: 0 12px 0 #050c16;
+}
+
+.cell {
+  position: relative;
+  transform: translateZ(18px);
+  border: 1px solid #55a5d0;
+  background: linear-gradient(145deg, #365b79, #10243b);
+  box-shadow:
+    0 8px 0 #0b1c30,
+    0 12px 15px #0009;
+}
+
+.cell.player {
+  transform: translateZ(42px);
+  background: linear-gradient(145deg, #51eaff, #0065ad);
+  box-shadow:
+    0 0 25px #00d9ff,
+    0 12px 0 #06406d,
+    0 18px 25px #000a;
+}
+
+.cell.target {
+  transform: translateZ(28px);
+  background: linear-gradient(145deg, #c39aff, #6332bb);
+  box-shadow:
+    0 0 25px #a16aff,
+    0 10px 0 #351b70;
+}
+
+#level h2 {
+  text-shadow: 0 0 15px #20baff;
+}
+
