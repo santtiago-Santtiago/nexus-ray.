@@ -137,3 +137,71 @@ button:active {
   font-size: 22px;
 }
 
+
+/* NEXUS RAY - ESCENARIO ISOMETRICO 3D */
+
+#level {
+  perspective: 1100px;
+  overflow: visible;
+  padding: 45px 15px;
+}
+
+#board {
+  width: 270px;
+  max-width: 85vw;
+  gap: 7px;
+  padding: 14px;
+  margin: 65px auto 85px;
+  background: linear-gradient(145deg, #172c45, #080f1d);
+  border: 2px solid #278dc4;
+  border-radius: 12px;
+  transform: rotateX(52deg) rotateZ(45deg);
+  transform-style: preserve-3d;
+  box-shadow:
+    0 25px 0 #101d30,
+    0 35px 0 #091321,
+    0 45px 35px #000b;
+}
+
+.cell {
+  background: linear-gradient(145deg, #294763, #101d30);
+  border: 1px solid #3a759c;
+  border-radius: 5px;
+  box-shadow:
+    0 5px 0 #091522,
+    0 8px 12px #0008;
+  transform: translateZ(8px);
+}
+
+.cell.player {
+  background: linear-gradient(145deg, #16cfff, #07518d);
+  color: white;
+  box-shadow:
+    0 0 20px #00d9ff,
+    0 8px 0 #06345a;
+  transform: translateZ(22px);
+}
+
+.cell.target {
+  background: linear-gradient(145deg, #a77aff, #4825a1);
+  color: white;
+  box-shadow:
+    0 0 22px #9860ff,
+    0 8px 0 #29135e;
+  transform: translateZ(12px);
+}
+
+#controls {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 450px) {
+  #board {
+    width: 230px;
+  }
+
+  #level {
+    padding-top: 30px;
+  }
+}
