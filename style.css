@@ -1,4 +1,4 @@
-
+hy
 * {
   box-sizing: border-box;
   margin: 0;
@@ -172,4 +172,55 @@ button {
   #board {
     width: 165px;
   }
+}
+
+/* FONDO DE ENERGIA NEXUS RAY */
+#game {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+#game::before {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 25%, #00bfff35 0 2px, transparent 4px),
+    radial-gradient(circle at 75% 35%, #42dfff40 0 2px, transparent 5px),
+    radial-gradient(circle at 45% 80%, #168dff35 0 2px, transparent 5px),
+    radial-gradient(ellipse at 50% 50%, transparent 35%, #008cff18 75%),
+    repeating-linear-gradient(
+      115deg,
+      transparent 0 110px,
+      #29cfff12 112px,
+      transparent 115px 210px
+    );
+  background-size: 230px 230px, 280px 280px,
+    190px 190px, 100% 100%, 100% 100%;
+  animation: energyFlow 18s linear infinite;
+}
+
+#game::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 15% 45%, #00aaff20, transparent 35%),
+    radial-gradient(ellipse at 85% 65%, #285cff20, transparent 35%);
+  animation: energyGlow 5s ease-in-out infinite alternate;
+}
+
+@keyframes energyFlow {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100px, 70px, 0); }
+}
+
+@keyframes energyGlow {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
 }
