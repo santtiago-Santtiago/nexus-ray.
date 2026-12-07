@@ -83,3 +83,57 @@ button:active {
   display: none !important;
 }
 
+#board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: min(100%, 340px);
+  margin: 25px auto;
+  padding: 12px;
+  background: #080f1c;
+  border: 1px solid #287ca8;
+  border-radius: 15px;
+  box-shadow: 0 0 30px #008cff33;
+}
+
+.cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #1a3049, #101a2b);
+  border: 1px solid #294b6b;
+  font-size: 32px;
+}
+
+.cell.player {
+  color: #62eaff;
+  text-shadow: 0 0 18px #00cfff;
+  background: #16466a;
+}
+
+.cell.target {
+  color: #a78bff;
+  text-shadow: 0 0 20px #895cff;
+  background: #30245a;
+}
+
+#controls {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 25px;
+}
+
+#controls div {
+  display: flex;
+  gap: 8px;
+}
+
+#controls button {
+  min-width: 58px;
+  padding: 15px;
+  font-size: 22px;
+}
+
