@@ -224,3 +224,44 @@ button {
   from { opacity: 0.45; }
   to { opacity: 1; }
 }
+
+/* INTERFAZ OSCURA Y LIMPIA */
+#level {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+#game {
+  background: radial-gradient(
+    ellipse at center,
+    #071321 0%,
+    #030811 65%,
+    #01040a 100%
+  ) !important;
+}
+
+#game::before {
+  opacity: 0.65;
+}
+
+#game::after {
+  opacity: 0.55;
+}
+
+/* TABLERO DESTACADO */
+#board {
+  background: linear-gradient(145deg, #102b42, #06111e);
+  border-color: #168dc0;
+  box-shadow:
+    0 12px 0 #0b2032,
+    0 22px 0 #061522,
+    0 32px 35px #000c,
+    0 0 25px #008cff30;
+}
+
+/* CONTROLES SIN RECUADRO */
+#controls {
+  background: transparent;
+}
