@@ -1,4 +1,8 @@
-hy
+
+/* =================================
+   NEXUS RAY - ESTILO PRINCIPAL
+================================= */
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -12,24 +16,96 @@ html, body {
 }
 
 body {
-  background: #080d18;
+  background: #030811;
   color: #eaf5ff;
   font-family: Arial, sans-serif;
 }
 
+/* FONDO PRINCIPAL */
+
 #game {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: 100vh;
   padding: 20px 12px 45px;
   text-align: center;
+  overflow: hidden;
   background: radial-gradient(
-    circle at center,
-    #183653,
-    #080d18 75%
+    ellipse at center,
+    #071321 0%,
+    #030811 65%,
+    #01040a 100%
   );
 }
 
+/* DESTELLOS Y PARTICULAS */
+
+#game::before {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  z-index: -1;
+  pointer-events: none;
+
+  background:
+    radial-gradient(circle at 20% 25%, #00bfff35 0 2px, transparent 4px),
+    radial-gradient(circle at 75% 35%, #42dfff40 0 2px, transparent 5px),
+    radial-gradient(circle at 45% 80%, #168dff35 0 2px, transparent 5px),
+    radial-gradient(ellipse at 50% 50%, transparent 35%, #008cff18 75%),
+    repeating-linear-gradient(
+      115deg,
+      transparent 0 110px,
+      #29cfff12 112px,
+      transparent 115px 210px
+    );
+
+  background-size:
+    230px 230px,
+    280px 280px,
+    190px 190px,
+    100% 100%,
+    100% 100%;
+
+  animation: energyFlow 18s linear infinite;
+}
+
+#game::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background:
+    radial-gradient(ellipse at 15% 45%, #00aaff20, transparent 35%),
+    radial-gradient(ellipse at 85% 65%, #285cff20, transparent 35%);
+
+  animation: energyGlow 5s ease-in-out infinite alternate;
+}
+
+@keyframes energyFlow {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100px, 70px, 0);
+  }
+}
+
+@keyframes energyGlow {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ENCABEZADO */
+
 header {
+  position: relative;
   padding: 25px 10px;
 }
 
@@ -47,15 +123,34 @@ header p {
   font-size: 11px;
 }
 
-#menu, #level {
+/* MENU Y NIVEL */
+
+#menu,
+#level {
+  position: relative;
   width: 100%;
   max-width: 650px;
   margin: 25px auto;
   padding: 30px 12px;
+}
+
+#menu {
   border: 1px solid #245477;
   border-radius: 18px;
   background: #101c2e;
   box-shadow: 0 0 35px #0874a533;
+}
+
+/* NIVEL SIN CUADRO EXTERIOR */
+
+#level {
+  perspective: 1000px;
+  overflow: visible;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding-top: 30px;
 }
 
 h2 {
@@ -63,10 +158,13 @@ h2 {
   margin-bottom: 18px;
 }
 
-#menu p, #message {
+#menu p,
+#message {
   color: #a9bdd2;
   margin-bottom: 25px;
 }
+
+/* BOTONES */
 
 button {
   background: linear-gradient(135deg, #00aaff, #635bff);
@@ -79,36 +177,34 @@ button {
   cursor: pointer;
 }
 
-#level {
-  perspective: 1000px;
-  overflow: visible;
-  padding-top: 30px;
-}
+/* TABLERO 15% MAS GRANDE */
 
 #board {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 7px;
-  width: 185px;
-  max-width: 52vw;
+
+  width: 213px;
+  max-width: 65vw;
+
   padding: 12px;
   margin: 75px auto 95px;
+
   border: 2px solid #42b9ec;
   border-radius: 9px;
-  background: #102943;
+
+  background: linear-gradient(145deg, #102b42, #06111e);
 
   transform: none;
   transform-style: preserve-3d;
 
   box-shadow:
-    0 12px 0 #17466a,
-    0 22px 0 #0c2942,
-    0 32px 0 #071727,
-    0 42px 35px #000b;
+    0 12px 0 #0b2032,
+    0 22px 0 #061522,
+    0 32px 35px #000c,
+    0 0 25px #008cff30;
 }
-
-/* Desactivar capas duplicadas */
 
 #board::before,
 #board::after {
@@ -116,17 +212,24 @@ button {
   display: none !important;
 }
 
+/* CASILLAS */
+
 .cell {
   aspect-ratio: 1;
   min-width: 0;
+
   display: flex;
   align-items: center;
   justify-content: center;
+
   border-radius: 5px;
   border: 1px solid #477da2;
+
   background: linear-gradient(145deg, #365b79, #10243b);
   color: white;
+
   font-size: 25px;
+
   box-shadow: 0 5px 0 #091522;
   transform: translateZ(8px);
 }
@@ -134,23 +237,37 @@ button {
 .cell.player {
   background: linear-gradient(145deg, #51eaff, #0065ad);
   color: white;
-  box-shadow: 0 0 22px #00d9ff, 0 7px 0 #06406d;
+
+  box-shadow:
+    0 0 22px #00d9ff,
+    0 7px 0 #06406d;
+
   transform: translateZ(20px);
 }
 
 .cell.target {
   background: linear-gradient(145deg, #c39aff, #6332bb);
   color: white;
-  box-shadow: 0 0 22px #a16aff, 0 7px 0 #351b70;
+
+  box-shadow:
+    0 0 22px #a16aff,
+    0 7px 0 #351b70;
+
   transform: translateZ(13px);
 }
 
+/* CONTROLES */
+
 #controls {
+  position: relative;
+  z-index: 2;
+
   display: grid;
   justify-items: center;
   gap: 8px;
-  position: relative;
-  z-index: 2;
+
+  margin-top: 25px;
+  background: transparent;
 }
 
 #controls div {
@@ -164,104 +281,17 @@ button {
   font-size: 21px;
 }
 
+/* OCULTAR ELEMENTOS */
+
 [hidden] {
   display: none !important;
 }
 
+/* PANTALLAS PEQUEÑAS */
+
 @media (max-width: 400px) {
   #board {
-    width: 165px;
+    width: 190px;
+    max-width: 65vw;
   }
-}
-
-/* FONDO DE ENERGIA NEXUS RAY */
-#game {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-
-#game::before {
-  content: "";
-  position: absolute;
-  inset: -50%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 20% 25%, #00bfff35 0 2px, transparent 4px),
-    radial-gradient(circle at 75% 35%, #42dfff40 0 2px, transparent 5px),
-    radial-gradient(circle at 45% 80%, #168dff35 0 2px, transparent 5px),
-    radial-gradient(ellipse at 50% 50%, transparent 35%, #008cff18 75%),
-    repeating-linear-gradient(
-      115deg,
-      transparent 0 110px,
-      #29cfff12 112px,
-      transparent 115px 210px
-    );
-  background-size: 230px 230px, 280px 280px,
-    190px 190px, 100% 100%, 100% 100%;
-  animation: energyFlow 18s linear infinite;
-}
-
-#game::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 15% 45%, #00aaff20, transparent 35%),
-    radial-gradient(ellipse at 85% 65%, #285cff20, transparent 35%);
-  animation: energyGlow 5s ease-in-out infinite alternate;
-}
-
-@keyframes energyFlow {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(100px, 70px, 0); }
-}
-
-@keyframes energyGlow {
-  from { opacity: 0.45; }
-  to { opacity: 1; }
-}
-
-/* INTERFAZ OSCURA Y LIMPIA */
-#level {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-}
-
-#game {
-  background: radial-gradient(
-    ellipse at center,
-    #071321 0%,
-    #030811 65%,
-    #01040a 100%
-  ) !important;
-}
-
-#game::before {
-  opacity: 0.65;
-}
-
-#game::after {
-  opacity: 0.55;
-}
-
-/* TABLERO DESTACADO */
-#board {
-  background: linear-gradient(145deg, #102b42, #06111e);
-  border-color: #168dc0;
-  box-shadow:
-    0 12px 0 #0b2032,
-    0 22px 0 #061522,
-    0 32px 35px #000c,
-    0 0 25px #008cff30;
-}
-
-/* CONTROLES SIN RECUADRO */
-#controls {
-  background: transparent;
 }
