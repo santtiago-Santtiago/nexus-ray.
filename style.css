@@ -1,8 +1,4 @@
 
-/* =================================
-   NEXUS RAY - ESTILO PRINCIPAL
-================================= */
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -16,12 +12,12 @@ html, body {
 }
 
 body {
-  background: #030811;
+  background: #020711;
   color: #eaf5ff;
   font-family: Arial, sans-serif;
 }
 
-/* FONDO PRINCIPAL */
+/* FONDO */
 
 #game {
   position: relative;
@@ -39,15 +35,12 @@ body {
   );
 }
 
-/* DESTELLOS Y PARTICULAS */
-
 #game::before {
   content: "";
   position: absolute;
   inset: -50%;
   z-index: -1;
   pointer-events: none;
-
   background:
     radial-gradient(circle at 20% 25%, #00bfff35 0 2px, transparent 4px),
     radial-gradient(circle at 75% 35%, #42dfff40 0 2px, transparent 5px),
@@ -59,14 +52,12 @@ body {
       #29cfff12 112px,
       transparent 115px 210px
     );
-
   background-size:
     230px 230px,
     280px 280px,
     190px 190px,
     100% 100%,
     100% 100%;
-
   animation: energyFlow 18s linear infinite;
 }
 
@@ -76,11 +67,9 @@ body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-
   background:
     radial-gradient(ellipse at 15% 45%, #00aaff20, transparent 35%),
     radial-gradient(ellipse at 85% 65%, #285cff20, transparent 35%);
-
   animation: energyGlow 5s ease-in-out infinite alternate;
 }
 
@@ -94,12 +83,8 @@ body {
 }
 
 @keyframes energyGlow {
-  from {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0.45; }
+  to { opacity: 1; }
 }
 
 /* ENCABEZADO */
@@ -123,34 +108,34 @@ header p {
   font-size: 11px;
 }
 
-/* MENU Y NIVEL */
+/* MENU */
 
-#menu,
-#level {
+#menu {
   position: relative;
   width: 100%;
   max-width: 650px;
   margin: 25px auto;
   padding: 30px 12px;
-}
-
-#menu {
   border: 1px solid #245477;
   border-radius: 18px;
   background: #101c2e;
   box-shadow: 0 0 35px #0874a533;
 }
 
-/* NIVEL SIN CUADRO EXTERIOR */
+/* NIVEL SIN RECUADRO */
 
 #level {
+  position: relative;
+  width: 100%;
+  max-width: 650px;
+  margin: 25px auto;
+  padding: 30px 12px;
   perspective: 1000px;
   overflow: visible;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   border-radius: 0 !important;
-  padding-top: 30px;
 }
 
 h2 {
@@ -177,28 +162,22 @@ button {
   cursor: pointer;
 }
 
-/* TABLERO 15% MAS GRANDE */
+/* TABLERO AUMENTADO */
 
 #board {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 7px;
-
   width: 213px;
   max-width: 65vw;
-
   padding: 12px;
   margin: 75px auto 95px;
-
   border: 2px solid #42b9ec;
   border-radius: 9px;
-
   background: linear-gradient(145deg, #102b42, #06111e);
-
   transform: none;
   transform-style: preserve-3d;
-
   box-shadow:
     0 12px 0 #0b2032,
     0 22px 0 #061522,
@@ -217,19 +196,14 @@ button {
 .cell {
   aspect-ratio: 1;
   min-width: 0;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   border-radius: 5px;
   border: 1px solid #477da2;
-
   background: linear-gradient(145deg, #365b79, #10243b);
   color: white;
-
   font-size: 25px;
-
   box-shadow: 0 5px 0 #091522;
   transform: translateZ(8px);
 }
@@ -237,22 +211,18 @@ button {
 .cell.player {
   background: linear-gradient(145deg, #51eaff, #0065ad);
   color: white;
-
   box-shadow:
     0 0 22px #00d9ff,
     0 7px 0 #06406d;
-
   transform: translateZ(20px);
 }
 
 .cell.target {
   background: linear-gradient(145deg, #c39aff, #6332bb);
   color: white;
-
   box-shadow:
     0 0 22px #a16aff,
     0 7px 0 #351b70;
-
   transform: translateZ(13px);
 }
 
@@ -261,11 +231,9 @@ button {
 #controls {
   position: relative;
   z-index: 2;
-
   display: grid;
   justify-items: center;
   gap: 8px;
-
   margin-top: 25px;
   background: transparent;
 }
@@ -281,13 +249,13 @@ button {
   font-size: 21px;
 }
 
-/* OCULTAR ELEMENTOS */
+/* ELEMENTOS OCULTOS */
 
 [hidden] {
   display: none !important;
 }
 
-/* PANTALLAS PEQUEÑAS */
+/* TELEFONOS */
 
 @media (max-width: 400px) {
   #board {
