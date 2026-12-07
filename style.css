@@ -5,47 +5,53 @@
   padding: 0;
 }
 
+html, body {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+}
+
 body {
   background: #080d18;
   color: #eaf5ff;
   font-family: Arial, sans-serif;
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
 }
 
 #game {
   width: 100%;
   min-height: 100vh;
-  padding: 30px 20px;
+  padding: 20px 12px 45px;
   text-align: center;
-  background:
-    radial-gradient(circle at center, #142947 0%, #080d18 70%);
+  background: radial-gradient(
+    circle at center,
+    #183653,
+    #080d18 75%
+  );
 }
 
 header {
-  padding: 35px 10px;
+  padding: 25px 10px;
 }
 
 header h1 {
-  font-size: clamp(38px, 8vw, 65px);
-  letter-spacing: 8px;
+  font-size: clamp(32px, 8vw, 58px);
+  letter-spacing: 6px;
   color: #62d9ff;
   text-shadow: 0 0 25px #168dff;
 }
 
 header p {
-  margin-top: 12px;
-  letter-spacing: 5px;
+  margin-top: 10px;
+  letter-spacing: 4px;
   color: #829bb5;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 #menu, #level {
+  width: 100%;
   max-width: 650px;
-  margin: 50px auto;
-  padding: 35px 20px;
+  margin: 25px auto;
+  padding: 30px 12px;
   border: 1px solid #245477;
   border-radius: 18px;
   background: #101c2e;
@@ -54,12 +60,12 @@ header p {
 
 h2 {
   color: #72dfff;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 #menu p, #message {
   color: #a9bdd2;
-  margin-bottom: 30px;
+  margin-bottom: 25px;
 }
 
 button {
@@ -67,63 +73,84 @@ button {
   color: white;
   border: none;
   border-radius: 10px;
-  padding: 17px 40px;
+  padding: 15px 25px;
   font-size: 16px;
   font-weight: bold;
-  letter-spacing: 2px;
   cursor: pointer;
-  box-shadow: 0 0 25px #008cff66;
 }
 
-button:active {
-  transform: scale(0.96);
-}
-
-[hidden] {
-  display: none !important;
+#level {
+  perspective: 1000px;
+  overflow: visible;
+  padding-top: 30px;
 }
 
 #board {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  width: min(100%, 340px);
-  margin: 25px auto;
+  gap: 7px;
+  width: 185px;
+  max-width: 52vw;
   padding: 12px;
-  background: #080f1c;
-  border: 1px solid #287ca8;
-  border-radius: 15px;
-  box-shadow: 0 0 30px #008cff33;
+  margin: 75px auto 95px;
+  border: 2px solid #42b9ec;
+  border-radius: 9px;
+  background: #102943;
+
+  transform: rotateX(52deg) rotateZ(45deg);
+  transform-style: preserve-3d;
+
+  box-shadow:
+    0 12px 0 #17466a,
+    0 22px 0 #0c2942,
+    0 32px 0 #071727,
+    0 42px 35px #000b;
+}
+
+/* Desactivar capas duplicadas */
+
+#board::before,
+#board::after {
+  content: none !important;
+  display: none !important;
 }
 
 .cell {
   aspect-ratio: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #1a3049, #101a2b);
-  border: 1px solid #294b6b;
-  font-size: 32px;
+  border-radius: 5px;
+  border: 1px solid #477da2;
+  background: linear-gradient(145deg, #365b79, #10243b);
+  color: white;
+  font-size: 25px;
+  box-shadow: 0 5px 0 #091522;
+  transform: translateZ(8px);
 }
 
 .cell.player {
-  color: #62eaff;
-  text-shadow: 0 0 18px #00cfff;
-  background: #16466a;
+  background: linear-gradient(145deg, #51eaff, #0065ad);
+  color: white;
+  box-shadow: 0 0 22px #00d9ff, 0 7px 0 #06406d;
+  transform: translateZ(20px);
 }
 
 .cell.target {
-  color: #a78bff;
-  text-shadow: 0 0 20px #895cff;
-  background: #30245a;
+  background: linear-gradient(145deg, #c39aff, #6332bb);
+  color: white;
+  box-shadow: 0 0 22px #a16aff, 0 7px 0 #351b70;
+  transform: translateZ(13px);
 }
 
 #controls {
   display: grid;
   justify-items: center;
   gap: 8px;
-  margin-top: 25px;
+  position: relative;
+  z-index: 2;
 }
 
 #controls div {
@@ -132,185 +159,17 @@ button:active {
 }
 
 #controls button {
-  min-width: 58px;
-  padding: 15px;
-  font-size: 22px;
+  min-width: 55px;
+  padding: 13px;
+  font-size: 21px;
 }
 
-
-/* NEXUS RAY - ESCENARIO ISOMETRICO 3D */
-
-#level {
-  perspective: 1100px;
-  overflow: visible;
-  padding: 45px 15px;
-}
-
-#board {
-  width: 270px;
-  max-width: 85vw;
-  gap: 7px;
-  padding: 14px;
-  margin: 65px auto 85px;
-  background: linear-gradient(145deg, #172c45, #080f1d);
-  border: 2px solid #278dc4;
-  border-radius: 12px;
-  transform: rotateX(52deg) rotateZ(45deg);
-  transform-style: preserve-3d;
-  box-shadow:
-    0 25px 0 #101d30,
-    0 35px 0 #091321,
-    0 45px 35px #000b;
-}
-
-.cell {
-  background: linear-gradient(145deg, #294763, #101d30);
-  border: 1px solid #3a759c;
-  border-radius: 5px;
-  box-shadow:
-    0 5px 0 #091522,
-    0 8px 12px #0008;
-  transform: translateZ(8px);
-}
-
-.cell.player {
-  background: linear-gradient(145deg, #16cfff, #07518d);
-  color: white;
-  box-shadow:
-    0 0 20px #00d9ff,
-    0 8px 0 #06345a;
-  transform: translateZ(22px);
-}
-
-.cell.target {
-  background: linear-gradient(145deg, #a77aff, #4825a1);
-  color: white;
-  box-shadow:
-    0 0 22px #9860ff,
-    0 8px 0 #29135e;
-  transform: translateZ(12px);
-}
-
-#controls {
-  position: relative;
-  z-index: 2;
-}
-
-@media (max-width: 450px) {
-  #board {
-    width: 230px;
-  }
-
-  #level {
-    padding-top: 30px;
-  }
-}
-/* NEXUS RAY - PROFUNDIDAD 3D */
-
-#level {
-  perspective: 1400px;
-  transform-style: preserve-3d;
-  background: radial-gradient(
-    ellipse at center,
-    #183b59 0%,
-    #101c30 55%,
-    #080d18 100%
-  );
-}
-
-#board {
-  position: relative;
-  transform-style: preserve-3d;
-  transform: rotateX(55deg) rotateZ(45deg);
-  border: 3px solid #3ca9df;
-  background: linear-gradient(145deg, #274968, #091525);
-  box-shadow:
-    0 25px 0 #10263c,
-    0 35px 0 #0b192a,
-    0 45px 0 #06101c,
-    0 60px 45px #000c;
-}
-
-#board::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: 2px solid #28658e;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #193954, #071321);
-  transform: translate3d(0, 18px, -30px);
-  box-shadow: 0 12px 0 #050c16;
-}
-
-.cell {
-  position: relative;
-  transform: translateZ(18px);
-  border: 1px solid #55a5d0;
-  background: linear-gradient(145deg, #365b79, #10243b);
-  box-shadow:
-    0 8px 0 #0b1c30,
-    0 12px 15px #0009;
-}
-
-.cell.player {
-  transform: translateZ(42px);
-  background: linear-gradient(145deg, #51eaff, #0065ad);
-  box-shadow:
-    0 0 25px #00d9ff,
-    0 12px 0 #06406d,
-    0 18px 25px #000a;
-}
-
-.cell.target {
-  transform: translateZ(28px);
-  background: linear-gradient(145deg, #c39aff, #6332bb);
-  box-shadow:
-    0 0 25px #a16aff,
-    0 10px 0 #351b70;
-}
-
-#level h2 {
-  text-shadow: 0 0 15px #20baff;
-}
-
-/* CORRECCION DE PANTALLA MOVIL */
-
-html, body {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
-}
-
-#game {
-  width: 100%;
-  overflow: hidden;
-  padding-left: 10px;
-  padding-right: 10px;
-}
-
-#level {
-  width: 100%;
-  max-width: 100%;
-  overflow: visible;
-  padding: 25px 5px 45px;
-  margin: 20px auto;
-}
-
-#board {
-  width: 185px;
-  max-width: 60vw;
-  margin: 45px auto 55px;
-  transform-origin: center center;
-}
-
-.cell {
-  min-width: 0;
+[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 400px) {
   #board {
     width: 165px;
-    max-width: 55vw;
   }
 }
