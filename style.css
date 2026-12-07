@@ -98,7 +98,7 @@ button {
   border-radius: 9px;
   background: #102943;
 
-  transform: rotateX(52deg) rotateZ(45deg);
+  transform: none;
   transform-style: preserve-3d;
 
   box-shadow:
