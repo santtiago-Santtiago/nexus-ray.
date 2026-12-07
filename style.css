@@ -1,1 +1,85 @@
 
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #080d18;
+  color: #eaf5ff;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#game {
+  width: 100%;
+  min-height: 100vh;
+  padding: 30px 20px;
+  text-align: center;
+  background:
+    radial-gradient(circle at center, #142947 0%, #080d18 70%);
+}
+
+header {
+  padding: 35px 10px;
+}
+
+header h1 {
+  font-size: clamp(38px, 8vw, 65px);
+  letter-spacing: 8px;
+  color: #62d9ff;
+  text-shadow: 0 0 25px #168dff;
+}
+
+header p {
+  margin-top: 12px;
+  letter-spacing: 5px;
+  color: #829bb5;
+  font-size: 12px;
+}
+
+#menu, #level {
+  max-width: 650px;
+  margin: 50px auto;
+  padding: 35px 20px;
+  border: 1px solid #245477;
+  border-radius: 18px;
+  background: #101c2e;
+  box-shadow: 0 0 35px #0874a533;
+}
+
+h2 {
+  color: #72dfff;
+  margin-bottom: 20px;
+}
+
+#menu p, #message {
+  color: #a9bdd2;
+  margin-bottom: 30px;
+}
+
+button {
+  background: linear-gradient(135deg, #00aaff, #635bff);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 17px 40px;
+  font-size: 16px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  box-shadow: 0 0 25px #008cff66;
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+[hidden] {
+  display: none !important;
+}
+
