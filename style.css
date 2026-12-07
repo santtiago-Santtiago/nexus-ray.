@@ -274,3 +274,43 @@ button:active {
   text-shadow: 0 0 15px #20baff;
 }
 
+/* CORRECCION DE PANTALLA MOVIL */
+
+html, body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#game {
+  width: 100%;
+  overflow: hidden;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+#level {
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  padding: 25px 5px 45px;
+  margin: 20px auto;
+}
+
+#board {
+  width: 185px;
+  max-width: 60vw;
+  margin: 45px auto 55px;
+  transform-origin: center center;
+}
+
+.cell {
+  min-width: 0;
+}
+
+@media (max-width: 400px) {
+  #board {
+    width: 165px;
+    max-width: 55vw;
+  }
+}
