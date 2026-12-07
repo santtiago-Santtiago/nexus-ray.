@@ -4,18 +4,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#080e17">
+  <meta name="theme-color" content="#0b1721">
   <title>NEXUS RAY - Space Pinball</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
   <main id="game">
     <header class="topbar">
-      <div>
+      <div class="brand">
         <h1>NEXUS RAY</h1>
         <p>SPACE PINBALL</p>
       </div>
+
       <div class="score-panel">
         <span>PUNTUACIÓN</span>
         <strong id="score">000000</strong>
@@ -23,10 +23,10 @@
     </header>
 
     <section id="arena">
-      <canvas id="gameCanvas"></canvas>
+      <canvas id="gameCanvas" width="600" height="900"></canvas>
 
       <div id="startScreen" class="overlay">
-        <h2>SPACE PINBALL</h2>
+        <h2>NEXUS RAY</h2>
         <p>LA MISIÓN COMIENZA</p>
         <button id="startButton">INICIAR PARTIDA</button>
       </div>
@@ -50,3 +50,4 @@
   <script src="game.js"></script>
 </body>
 </html>
+
