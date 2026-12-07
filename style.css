@@ -1,4 +1,8 @@
 
+/* =====================================
+   NEXUS RAY - ESTILO PRINCIPAL
+===================================== */
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -17,7 +21,7 @@ body {
   font-family: Arial, sans-serif;
 }
 
-/* FONDO */
+/* FONDO OSCURO */
 
 #game {
   position: relative;
@@ -35,12 +39,15 @@ body {
   );
 }
 
+/* ENERGIA Y DESTELLOS */
+
 #game::before {
   content: "";
   position: absolute;
   inset: -50%;
   z-index: -1;
   pointer-events: none;
+
   background:
     radial-gradient(circle at 20% 25%, #00bfff35 0 2px, transparent 4px),
     radial-gradient(circle at 75% 35%, #42dfff40 0 2px, transparent 5px),
@@ -52,12 +59,14 @@ body {
       #29cfff12 112px,
       transparent 115px 210px
     );
+
   background-size:
     230px 230px,
     280px 280px,
     190px 190px,
     100% 100%,
     100% 100%;
+
   animation: energyFlow 18s linear infinite;
 }
 
@@ -67,9 +76,11 @@ body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+
   background:
     radial-gradient(ellipse at 15% 45%, #00aaff20, transparent 35%),
     radial-gradient(ellipse at 85% 65%, #285cff20, transparent 35%);
+
   animation: energyGlow 5s ease-in-out infinite alternate;
 }
 
@@ -122,7 +133,7 @@ header p {
   box-shadow: 0 0 35px #0874a533;
 }
 
-/* NIVEL SIN RECUADRO */
+/* NIVEL */
 
 #level {
   position: relative;
@@ -162,22 +173,28 @@ button {
   cursor: pointer;
 }
 
-/* TABLERO AUMENTADO */
+/* TABLERO 20% MAS GRANDE */
 
 #board {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
-  width: 213px;
-  max-width: 65vw;
-  padding: 12px;
-  margin: 75px auto 95px;
+  gap: 8px;
+
+  width: 256px;
+  max-width: 80vw;
+
+  padding: 14px;
+  margin: 55px auto 75px;
+
   border: 2px solid #42b9ec;
-  border-radius: 9px;
+  border-radius: 10px;
+
   background: linear-gradient(145deg, #102b42, #06111e);
+
   transform: none;
   transform-style: preserve-3d;
+
   box-shadow:
     0 12px 0 #0b2032,
     0 22px 0 #061522,
@@ -196,14 +213,19 @@ button {
 .cell {
   aspect-ratio: 1;
   min-width: 0;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+
+  border-radius: 6px;
   border: 1px solid #477da2;
+
   background: linear-gradient(145deg, #365b79, #10243b);
   color: white;
-  font-size: 25px;
+
+  font-size: 28px;
+
   box-shadow: 0 5px 0 #091522;
   transform: translateZ(8px);
 }
@@ -211,18 +233,22 @@ button {
 .cell.player {
   background: linear-gradient(145deg, #51eaff, #0065ad);
   color: white;
+
   box-shadow:
     0 0 22px #00d9ff,
     0 7px 0 #06406d;
+
   transform: translateZ(20px);
 }
 
 .cell.target {
   background: linear-gradient(145deg, #c39aff, #6332bb);
   color: white;
+
   box-shadow:
     0 0 22px #a16aff,
     0 7px 0 #351b70;
+
   transform: translateZ(13px);
 }
 
@@ -231,10 +257,12 @@ button {
 #controls {
   position: relative;
   z-index: 2;
+
   display: grid;
   justify-items: center;
   gap: 8px;
-  margin-top: 25px;
+
+  margin-top: 20px;
   background: transparent;
 }
 
@@ -259,7 +287,7 @@ button {
 
 @media (max-width: 400px) {
   #board {
-    width: 190px;
-    max-width: 65vw;
+    width: 228px;
+    max-width: 80vw;
   }
 }
