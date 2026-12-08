@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Lanzamiento centrado y resorte reforzado
+// Zona celeste del carril sin colisiones
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -73,9 +73,13 @@ const MAX_BALL_SPEED = 40;
 const LAUNCH_START_X = 553;
 const LAUNCH_START_Y = 660;
 
-// Límites verticales del carril de lanzamiento
 const LAUNCH_LANE_TOP = 185;
 const LAUNCH_LANE_BOTTOM = 810;
+
+// Zona celeste sin colisiones
+const CYAN_ZONE_LEFT = 510;
+const CYAN_ZONE_TOP = 80;
+const CYAN_ZONE_BOTTOM = 245;
 
 const ball = {
   x: LAUNCH_START_X,
@@ -354,15 +358,12 @@ function releaseSpring(e) {
 
 function fireSpring() {
   const power = springCompression;
-
   const launchForce = 18 + power * 20;
 
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
 
   ball.launched = true;
-
-  // Lanzamiento vertical, sin impulso lateral.
   ball.vx = 0;
   ball.vy = -launchForce;
 
@@ -443,6 +444,17 @@ window.addEventListener("keyup", e => {
 // ==========================================
 
 function collideWall(a, b) {
+
+  // La zona celeste superior del carril
+  // permanece visible, pero no tiene físicas.
+  if (
+    ball.x >= CYAN_ZONE_LEFT &&
+    ball.y >= CYAN_ZONE_TOP &&
+    ball.y <= CYAN_ZONE_BOTTOM
+  ) {
+    return;
+  }
+
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
@@ -682,8 +694,6 @@ function update() {
       });
     }
 
-    // Mientras está dentro del carril,
-    // la bolita conserva el recorrido vertical.
     keepBallInLaunchLane();
 
     collideBumpers();
