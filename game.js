@@ -3,6 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
+// Físicas ajustadas a la imagen del tablero
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -10,6 +11,9 @@ const ctx = canvas.getContext("2d");
 
 const W = 600;
 const H = 900;
+
+canvas.width = W;
+canvas.height = H;
 
 const boardImage = new Image();
 boardImage.src = "file_00000000c2e8820ea4d89b1a88f46145.png";
@@ -25,7 +29,10 @@ boardImage.onerror = () => {
   console.error("No se pudo cargar la imagen de NEXUS RAY");
 };
 
+// ==========================================
 // INTERFAZ
+// ==========================================
+
 const scoreElement = document.getElementById("score");
 const livesElement = document.getElementById("lives");
 const startScreen = document.getElementById("startScreen");
@@ -41,7 +48,10 @@ const soundButton = document.getElementById("soundButton");
 const leftButton = document.getElementById("leftFlipper");
 const rightButton = document.getElementById("rightFlipper");
 
-// ESTADO
+// ==========================================
+// ESTADO GENERAL
+// ==========================================
+
 let playing = false;
 let score = 0;
 let lives = 3;
@@ -57,151 +67,163 @@ let stuckFrames = 0;
 let rescueShown = false;
 
 const GRAVITY = 0.19;
-const WALL_BOUNCE = 0.86;
+const WALL_BOUNCE = 0.84;
 const MAX_BALL_SPEED = 23;
 
-// PELOTA
 const ball = {
-  x: 570,
-  y: 770,
+  x: 554,
+  y: 790,
   vx: 0,
   vy: 0,
   r: 10,
   launched: false,
-  inLaunchLane: false,
   trail: []
 };
 
 // ==========================================
-// ELEMENTOS Y BONUS
+// OBSTÁCULOS CIRCULARES
+// Coordenadas tomadas de la imagen
 // ==========================================
-
-// Estas coordenadas son configurables.
-// Se deben terminar de ajustar sobre la imagen
-// para que cada bonus coincida exactamente.
 
 const bumpers = [
-  {x:180,y:190,r:32,points:100,inside:false},
-  {x:390,y:190,r:32,points:100,inside:false},
-  {x:285,y:330,r:38,points:150,inside:false},
-  {x:155,y:470,r:27,points:100,inside:false},
-  {x:420,y:470,r:27,points:100,inside:false}
-];
+  { x: 188, y: 208, r: 37, points: 100, inside: false },
+  { x: 410, y: 208, r: 37, points: 100, inside: false },
+  { x: 295, y: 280, r: 43, points: 150, inside: false },
 
-const targets = [
-  {x:115,y:290,w:55,h:18,hit:false},
-  {x:430,y:290,w:55,h:18,hit:false},
-  {x:120,y:390,w:42,h:18,hit:false},
-  {x:438,y:390,w:42,h:18,hit:false},
-  {x:285,y:545,w:70,h:18,hit:false}
+  { x: 214, y: 386, r: 29, points: 100, inside: false },
+  { x: 382, y: 386, r: 29, points: 100, inside: false },
+
+  { x: 133, y: 449, r: 25, points: 75, inside: false },
+  { x: 463, y: 449, r: 25, points: 75, inside: false },
+
+  { x: 132, y: 509, r: 14, points: 50, inside: false },
+  { x: 463, y: 509, r: 14, points: 50, inside: false }
 ];
 
 // ==========================================
-// PAREDES
+// OBJETIVOS RECTANGULARES
+// ==========================================
+
+const targets = [
+  { x: 92,  y: 263, w: 75, h: 37, hit: false },
+  { x: 92,  y: 305, w: 75, h: 37, hit: false },
+
+  { x: 421, y: 263, w: 75, h: 37, hit: false },
+  { x: 421, y: 305, w: 75, h: 37, hit: false },
+
+  { x: 228, y: 438, w: 144, h: 31, hit: false }
+];
+
+// ==========================================
+// PAREDES Y RIELES DEL TABLERO
 // ==========================================
 
 const walls = [
-  [{x:45,y:70},{x:45,y:760}],
-  [{x:45,y:760},{x:85,y:830}],
-  [{x:45,y:70},{x:495,y:45}],
-  [{x:495,y:45},{x:520,y:90}],
-  [{x:545,y:350},{x:535,y:510}],
-  [{x:535,y:510},{x:500,y:680}],
-  [{x:500,y:680},{x:450,y:800}],
-  [{x:85,y:150},{x:220,y:100}],
-  [{x:220,y:100},{x:335,y:125}],
-  [{x:335,y:125},{x:455,y:95}],
-  [{x:80,y:350},{x:130,y:310}],
-  [{x:130,y:310},{x:190,y:335}],
-  [{x:390,y:335},{x:460,y:310}],
-  [{x:460,y:310},{x:505,y:350}],
-  [{x:80,y:590},{x:145,y:630}],
-  [{x:455,y:630},{x:515,y:585}]
-];
+  // Borde exterior izquierdo
+  [{ x: 54, y: 75 }, { x: 45, y: 160 }],
+  [{ x: 45, y: 160 }, { x: 45, y: 570 }],
+  [{ x: 45, y: 570 }, { x: 48, y: 680 }],
+  [{ x: 48, y: 680 }, { x: 72, y: 745 }],
 
-// Carril de lanzamiento
-const launchWalls = [
-  [{x:552,y:810},{x:552,y:250}],
-  [{x:590,y:810},{x:590,y:230}],
-  [{x:590,y:230},{x:590,y:130}],
-  [{x:590,y:130},{x:550,y:105}],
-  [{x:550,y:105},{x:490,y:85}],
-  [{x:552,y:250},{x:550,y:205}],
-  [{x:550,y:205},{x:520,y:175}],
-  [{x:520,y:175},{x:485,y:150}]
-];
+  // Borde exterior derecho del tablero principal
+  [{ x: 495, y: 70 }, { x: 520, y: 125 }],
+  [{ x: 520, y: 125 }, { x: 520, y: 470 }],
+  [{ x: 520, y: 470 }, { x: 510, y: 570 }],
+  [{ x: 510, y: 570 }, { x: 490, y: 680 }],
+  [{ x: 490, y: 680 }, { x: 465, y: 745 }],
 
-function makeCurveWalls(p0,p1,p2,steps=25) {
-  const result = [];
-  let previous = p0;
+  // Riel superior izquierdo
+  [{ x: 60, y: 105 }, { x: 120, y: 70 }],
+  [{ x: 120, y: 70 }, { x: 210, y: 80 }],
+  [{ x: 210, y: 80 }, { x: 240, y: 120 }],
 
-  for (let i=1;i<=steps;i++) {
-    const t = i/steps;
-    const mt = 1-t;
+  // Riel superior derecho
+  [{ x: 360, y: 120 }, { x: 390, y: 80 }],
+  [{ x: 390, y: 80 }, { x: 475, y: 70 }],
+  [{ x: 475, y: 70 }, { x: 510, y: 105 }],
 
-    const current = {
-      x:mt*mt*p0.x+2*mt*t*p1.x+t*t*p2.x,
-      y:mt*mt*p0.y+2*mt*t*p1.y+t*t*p2.y
-    };
+  // Laterales interiores superiores
+  [{ x: 80, y: 145 }, { x: 150, y: 120 }],
+  [{ x: 150, y: 120 }, { x: 215, y: 145 }],
+  [{ x: 385, y: 145 }, { x: 450, y: 120 }],
+  [{ x: 450, y: 120 }, { x: 510, y: 150 }],
 
-    result.push([previous,current]);
-    previous = current;
-  }
+  // Rampas laterales medias
+  [{ x: 52, y: 325 }, { x: 110, y: 390 }],
+  [{ x: 110, y: 390 }, { x: 135, y: 420 }],
+  [{ x: 548, y: 325 }, { x: 490, y: 390 }],
+  [{ x: 490, y: 390 }, { x: 465, y: 420 }],
 
-  return result;
-}
+  // Guías triangulares inferiores izquierdas
+  [{ x: 85, y: 530 }, { x: 85, y: 645 }],
+  [{ x: 85, y: 645 }, { x: 165, y: 680 }],
+  [{ x: 165, y: 680 }, { x: 145, y: 620 }],
+  [{ x: 145, y: 620 }, { x: 85, y: 530 }],
 
-const bottomWalls = [
-  ...makeCurveWalls(
-    {x:45,y:650},
-    {x:75,y:755},
-    {x:190,y:755}
-  ),
-  ...makeCurveWalls(
-    {x:500,y:680},
-    {x:475,y:755},
-    {x:410,y:755}
-  )
-];
+  // Guías triangulares inferiores derechas
+  [{ x: 515, y: 530 }, { x: 515, y: 645 }],
+  [{ x: 515, y: 645 }, { x: 435, y: 680 }],
+  [{ x: 435, y: 680 }, { x: 455, y: 620 }],
+  [{ x: 455, y: 620 }, { x: 515, y: 530 }],
 
-const collisionWalls = [
-  ...walls,
-  ...launchWalls,
-  ...bottomWalls
+  // Laterales inferiores
+  [{ x: 48, y: 680 }, { x: 95, y: 735 }],
+  [{ x: 95, y: 735 }, { x: 160, y: 760 }],
+  [{ x: 552, y: 680 }, { x: 505, y: 735 }],
+  [{ x: 505, y: 735 }, { x: 440, y: 760 }]
 ];
 
 // ==========================================
+// CARRIL DE LANZAMIENTO
+// ==========================================
+
+const launchWalls = [
+  [{ x: 526, y: 810 }, { x: 526, y: 185 }],
+  [{ x: 580, y: 810 }, { x: 580, y: 165 }],
+  [{ x: 580, y: 165 }, { x: 560, y: 115 }],
+  [{ x: 560, y: 115 }, { x: 525, y: 95 }],
+  [{ x: 525, y: 95 }, { x: 490, y: 100 }]
+];
+
+const collisionWalls = [...walls, ...launchWalls];
+
+// ==========================================
 // PALETAS
+// Forma alargada y dorada
 // ==========================================
 
 const flippers = {
   left: {
-    x:205,
-    y:770,
-    length:80,
-    angle:0.25,
-    restAngle:0.25,
-    activeAngle:-0.55,
-    active:false
+    x: 265,
+    y: 786,
+    length: 130,
+    thickness: 13,
+    angle: -2.87,
+    restAngle: -2.87,
+    activeAngle: -2.28,
+    active: false,
+    hit: false
   },
 
   right: {
-    x:395,
-    y:770,
-    length:80,
-    angle:Math.PI-0.25,
-    restAngle:Math.PI-0.25,
-    activeAngle:Math.PI+0.55,
-    active:false
+    x: 335,
+    y: 786,
+    length: 130,
+    thickness: 13,
+    angle: -0.27,
+    restAngle: -0.27,
+    activeAngle: -0.86,
+    active: false,
+    hit: false
   }
 };
 
 function getFlipperPoints(f) {
   return {
-    x1:f.x,
-    y1:f.y,
-    x2:f.x+Math.cos(f.angle)*f.length,
-    y2:f.y+Math.sin(f.angle)*f.length
+    x1: f.x,
+    y1: f.y,
+    x2: f.x + Math.cos(f.angle) * f.length,
+    y2: f.y + Math.sin(f.angle) * f.length
   };
 }
 
@@ -218,17 +240,20 @@ function updateFlippers() {
     : flippers.right.restAngle;
 
   flippers.left.angle +=
-    (leftTarget-flippers.left.angle)*0.38;
+    (leftTarget - flippers.left.angle) * 0.42;
 
   flippers.right.angle +=
-    (rightTarget-flippers.right.angle)*0.38;
+    (rightTarget - flippers.right.angle) * 0.42;
+
+  if (!leftPressed) flippers.left.hit = false;
+  if (!rightPressed) flippers.right.hit = false;
 }
 
 // ==========================================
 // SONIDO
 // ==========================================
 
-function playTone(frequency,duration,type="sine",volume=0.04) {
+function playTone(frequency, duration, type = "sine", volume = 0.04) {
   if (!soundEnabled) return;
 
   try {
@@ -238,7 +263,7 @@ function playTone(frequency,duration,type="sine",volume=0.04) {
       )();
     }
 
-    if (audioContext.state==="suspended") {
+    if (audioContext.state === "suspended") {
       audioContext.resume();
     }
 
@@ -248,51 +273,52 @@ function playTone(frequency,duration,type="sine",volume=0.04) {
     oscillator.type = type;
     oscillator.frequency.value = frequency;
 
-    gain.gain.setValueAtTime(volume,audioContext.currentTime);
+    gain.gain.setValueAtTime(volume, audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(
       0.001,
-      audioContext.currentTime+duration
+      audioContext.currentTime + duration
     );
 
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
 
     oscillator.start();
-    oscillator.stop(audioContext.currentTime+duration);
-  } catch(error) {
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch (error) {
     console.log("Audio no disponible");
   }
 }
 
 function soundEffect(kind) {
-  if (kind==="bumper") {
-    playTone(650,0.15);
-    setTimeout(() => playTone(900,0.12),50);
+  if (kind === "bumper") {
+    playTone(650, 0.15);
+    setTimeout(() => playTone(900, 0.12), 50);
   }
 
-  if (kind==="target") {
-    playTone(500,0.12,"triangle");
-    setTimeout(() => playTone(750,0.15,"triangle"),80);
+  if (kind === "target") {
+    playTone(500, 0.12, "triangle");
+    setTimeout(() => playTone(750, 0.15, "triangle"), 80);
   }
 
-  if (kind==="flipper") {
-    playTone(180,0.08,"square",0.025);
+  if (kind === "flipper") {
+    playTone(180, 0.08, "square", 0.025);
   }
 
-  if (kind==="launch") {
-    playTone(100,0.3,"sawtooth",0.06);
-    setTimeout(() => playTone(420,0.2),100);
+  if (kind === "launch") {
+    playTone(100, 0.3, "sawtooth", 0.06);
+    setTimeout(() => playTone(420, 0.2), 100);
   }
 
-  if (kind==="lose") {
-    playTone(130,0.4,"triangle");
+  if (kind === "lose") {
+    playTone(130, 0.4, "triangle");
   }
 }
 
-soundButton.addEventListener("click",() => {
+soundButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundButton.textContent = soundEnabled ? "🔊" : "🔇";
-  if (soundEnabled) playTone(500,0.1);
+
+  if (soundEnabled) playTone(500, 0.1);
 });
 
 // ==========================================
@@ -309,7 +335,7 @@ function updateLives() {
 }
 
 // ==========================================
-// RESORTE: CARGA Y DISPARO
+// RESORTE Y LANZAMIENTO
 // ==========================================
 
 function startSpringCharge(e) {
@@ -337,12 +363,9 @@ function releaseSpring(e) {
 
 function fireSpring() {
   const power = springCompression;
-
-  // La pelota recibe fuerza según la compresión.
   const launchForce = 8 + power * 15;
 
   ball.launched = true;
-  ball.inLaunchLane = true;
 
   ball.vx = -0.4;
   ball.vy = -launchForce;
@@ -358,12 +381,12 @@ function fireSpring() {
   soundEffect("launch");
 }
 
-launchButton.addEventListener("pointerdown",startSpringCharge);
-launchButton.addEventListener("pointerup",releaseSpring);
-launchButton.addEventListener("pointercancel",releaseSpring);
-launchButton.addEventListener("lostpointercapture",releaseSpring);
+launchButton.addEventListener("pointerdown", startSpringCharge);
+launchButton.addEventListener("pointerup", releaseSpring);
+launchButton.addEventListener("pointercancel", releaseSpring);
+launchButton.addEventListener("lostpointercapture", releaseSpring);
 
-window.addEventListener("pointerup",() => {
+window.addEventListener("pointerup", () => {
   if (launchPressed) releaseSpring();
 });
 
@@ -397,100 +420,102 @@ function releaseRight() {
   rightPressed = false;
 }
 
-leftButton.addEventListener("pointerdown",pressLeft);
-leftButton.addEventListener("pointerup",releaseLeft);
-leftButton.addEventListener("pointercancel",releaseLeft);
-leftButton.addEventListener("lostpointercapture",releaseLeft);
+leftButton.addEventListener("pointerdown", pressLeft);
+leftButton.addEventListener("pointerup", releaseLeft);
+leftButton.addEventListener("pointercancel", releaseLeft);
+leftButton.addEventListener("lostpointercapture", releaseLeft);
 
-rightButton.addEventListener("pointerdown",pressRight);
-rightButton.addEventListener("pointerup",releaseRight);
-rightButton.addEventListener("pointercancel",releaseRight);
-rightButton.addEventListener("lostpointercapture",releaseRight);
+rightButton.addEventListener("pointerdown", pressRight);
+rightButton.addEventListener("pointerup", releaseRight);
+rightButton.addEventListener("pointercancel", releaseRight);
+rightButton.addEventListener("lostpointercapture", releaseRight);
 
-window.addEventListener("keydown",e => {
-  if (e.key==="ArrowLeft" || e.key==="a") leftPressed = true;
-  if (e.key==="ArrowRight" || e.key==="d") rightPressed = true;
-  if (e.code==="Space") startSpringCharge(e);
+window.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "a") leftPressed = true;
+  if (e.key === "ArrowRight" || e.key === "d") rightPressed = true;
+  if (e.code === "Space") startSpringCharge(e);
 });
 
-window.addEventListener("keyup",e => {
-  if (e.key==="ArrowLeft" || e.key==="a") leftPressed = false;
-  if (e.key==="ArrowRight" || e.key==="d") rightPressed = false;
-  if (e.code==="Space") releaseSpring(e);
+window.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft" || e.key === "a") leftPressed = false;
+  if (e.key === "ArrowRight" || e.key === "d") rightPressed = false;
+  if (e.code === "Space") releaseSpring(e);
 });
 
 // ==========================================
-// COLISIÓN CON PAREDES
+// COLISIÓN CON SEGMENTOS DE PARED
 // ==========================================
 
-function collideWall(a,b) {
-  const dx = b.x-a.x;
-  const dy = b.y-a.y;
-  const lengthSq = dx*dx+dy*dy;
+function collideWall(a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSq = dx * dx + dy * dy;
 
   if (!lengthSq) return;
 
   let t = (
-    (ball.x-a.x)*dx+
-    (ball.y-a.y)*dy
-  )/lengthSq;
+    (ball.x - a.x) * dx +
+    (ball.y - a.y) * dy
+  ) / lengthSq;
 
-  t = Math.max(0,Math.min(1,t));
+  t = Math.max(0, Math.min(1, t));
 
-  const closestX = a.x+t*dx;
-  const closestY = a.y+t*dy;
+  const closestX = a.x + t * dx;
+  const closestY = a.y + t * dy;
 
-  let nx = ball.x-closestX;
-  let ny = ball.y-closestY;
+  let nx = ball.x - closestX;
+  let ny = ball.y - closestY;
 
-  const distance = Math.hypot(nx,ny);
-  const radius = ball.r+4;
+  const distance = Math.hypot(nx, ny);
+  const radius = ball.r + 3;
 
-  if (distance>=radius) return;
+  if (distance >= radius) return;
 
-  if (distance<0.001) {
+  if (distance < 0.001) {
     const length = Math.sqrt(lengthSq);
-    nx = -dy/length;
-    ny = dx/length;
+    nx = -dy / length;
+    ny = dx / length;
   } else {
     nx /= distance;
     ny /= distance;
   }
 
-  const dot = ball.vx*nx+ball.vy*ny;
+  const dot = ball.vx * nx + ball.vy * ny;
 
-  if (dot<0) {
-    ball.vx -= (1+WALL_BOUNCE)*dot*nx;
-    ball.vy -= (1+WALL_BOUNCE)*dot*ny;
+  if (dot < 0) {
+    ball.vx -= (1 + WALL_BOUNCE) * dot * nx;
+    ball.vy -= (1 + WALL_BOUNCE) * dot * ny;
   }
 
-  ball.x = closestX+nx*(radius+0.5);
-  ball.y = closestY+ny*(radius+0.5);
+  ball.x = closestX + nx * (radius + 0.5);
+  ball.y = closestY + ny * (radius + 0.5);
 }
 
 // ==========================================
-// COLISIÓN CON BUMPERS
+// COLISIÓN CON OBSTÁCULOS CIRCULARES
 // ==========================================
 
 function collideBumpers() {
   bumpers.forEach(b => {
-    const dx = ball.x-b.x;
-    const dy = ball.y-b.y;
-    const distance = Math.hypot(dx,dy);
-    const minimum = ball.r+b.r;
+    const dx = ball.x - b.x;
+    const dy = ball.y - b.y;
+    const distance = Math.hypot(dx, dy);
+    const minimum = ball.r + b.r;
 
-    if (distance<minimum && distance>0) {
-      const nx = dx/distance;
-      const ny = dy/distance;
+    if (distance < minimum && distance > 0) {
+      const nx = dx / distance;
+      const ny = dy / distance;
+
+      const dot = ball.vx * nx + ball.vy * ny;
+
+      if (dot < 0) {
+        ball.vx -= 1.9 * dot * nx;
+        ball.vy -= 1.9 * dot * ny;
+      }
 
       if (!b.inside) {
-        const dot = ball.vx*nx+ball.vy*ny;
-
-        ball.vx -= 2*dot*nx;
-        ball.vy -= 2*dot*ny;
-
-        ball.vx += nx*5;
-        ball.vy += ny*5;
+        ball.vx += nx * 4.5;
+        ball.vy += ny * 4.5;
 
         updateScore(b.points);
         soundEffect("bumper");
@@ -498,8 +523,8 @@ function collideBumpers() {
         b.inside = true;
       }
 
-      ball.x = b.x+nx*(minimum+1);
-      ball.y = b.y+ny*(minimum+1);
+      ball.x = b.x + nx * (minimum + 1);
+      ball.y = b.y + ny * (minimum + 1);
     } else {
       b.inside = false;
     }
@@ -507,24 +532,42 @@ function collideBumpers() {
 }
 
 // ==========================================
-// OBJETIVOS
+// COLISIÓN CON OBJETIVOS RECTANGULARES
 // ==========================================
 
 function collideTargets() {
   targets.forEach(t => {
     if (t.hit) return;
 
-    const hit =
-      ball.x+ball.r>t.x &&
-      ball.x-ball.r<t.x+t.w &&
-      ball.y+ball.r>t.y &&
-      ball.y-ball.r<t.y+t.h;
+    const closestX = Math.max(
+      t.x,
+      Math.min(ball.x, t.x + t.w)
+    );
 
-    if (hit) {
+    const closestY = Math.max(
+      t.y,
+      Math.min(ball.y, t.y + t.h)
+    );
+
+    const dx = ball.x - closestX;
+    const dy = ball.y - closestY;
+
+    if (dx * dx + dy * dy <= ball.r * ball.r) {
       t.hit = true;
 
-      ball.vy = -Math.abs(ball.vy)-3;
-      ball.vx += (ball.x-t.x-t.w/2)*0.08;
+      const distance = Math.hypot(dx, dy) || 1;
+      const nx = dx / distance;
+      const ny = dy / distance;
+
+      const dot = ball.vx * nx + ball.vy * ny;
+
+      if (dot < 0) {
+        ball.vx -= 1.6 * dot * nx;
+        ball.vy -= 1.6 * dot * ny;
+      }
+
+      ball.x += nx * 3;
+      ball.y += ny * 3;
 
       updateScore(250);
       soundEffect("target");
@@ -534,60 +577,63 @@ function collideTargets() {
 
 // ==========================================
 // COLISIÓN CON PALETAS
+// Solo impulsan cuando se accionan
 // ==========================================
 
 function collideFlipper(f) {
+  if (!f.active || f.hit) return;
+
   const p = getFlipperPoints(f);
 
-  const dx = p.x2-p.x1;
-  const dy = p.y2-p.y1;
-  const lengthSq = dx*dx+dy*dy;
+  const dx = p.x2 - p.x1;
+  const dy = p.y2 - p.y1;
+  const lengthSq = dx * dx + dy * dy;
 
   let t = (
-    (ball.x-p.x1)*dx+
-    (ball.y-p.y1)*dy
-  )/lengthSq;
+    (ball.x - p.x1) * dx +
+    (ball.y - p.y1) * dy
+  ) / lengthSq;
 
-  t = Math.max(0,Math.min(1,t));
+  t = Math.max(0, Math.min(1, t));
 
-  const cx = p.x1+t*dx;
-  const cy = p.y1+t*dy;
+  const cx = p.x1 + t * dx;
+  const cy = p.y1 + t * dy;
 
-  let nx = ball.x-cx;
-  let ny = ball.y-cy;
+  let nx = ball.x - cx;
+  let ny = ball.y - cy;
 
-  const distance = Math.hypot(nx,ny);
-  const collisionDistance = ball.r+9;
+  const distance = Math.hypot(nx, ny);
+  const collisionDistance = ball.r + f.thickness;
 
-  if (distance>=collisionDistance || distance===0) return;
+  if (distance >= collisionDistance || distance === 0) return;
 
   nx /= distance;
   ny /= distance;
 
-  ball.x = cx+nx*(collisionDistance+0.5);
-  ball.y = cy+ny*(collisionDistance+0.5);
+  ball.x = cx + nx * (collisionDistance + 1);
+  ball.y = cy + ny * (collisionDistance + 1);
 
-  const dot = ball.vx*nx+ball.vy*ny;
+  const dot = ball.vx * nx + ball.vy * ny;
 
-  if (dot<0) {
-    ball.vx -= 1.8*dot*nx;
-    ball.vy -= 1.8*dot*ny;
+  if (dot < 0) {
+    ball.vx -= 1.8 * dot * nx;
+    ball.vy -= 1.8 * dot * ny;
   }
 
-  // Solo impulsa hacia arriba cuando se presiona.
-  if (f.active) {
-    const side = f===flippers.left ? 1 : -1;
+  // Impulso de la paleta accionada
+  const side = f === flippers.left ? 1 : -1;
 
-    ball.vx += side*4.5;
-    ball.vy = Math.min(ball.vy,-13);
+  ball.vx += side * 4.2;
+  ball.vy = Math.min(ball.vy, -12);
 
-    updateScore(10);
-    soundEffect("flipper");
-  }
+  f.hit = true;
+
+  updateScore(10);
+  soundEffect("flipper");
 }
 
 // ==========================================
-// ACTUALIZACIÓN DE LA FÍSICA
+// FÍSICA PRINCIPAL
 // ==========================================
 
 function update() {
@@ -595,42 +641,41 @@ function update() {
 
   updateFlippers();
 
-  // Compresión progresiva del resorte
   if (launchPressed && !ball.launched) {
     springCompression = Math.min(
       1,
-      springCompression+0.018
+      springCompression + 0.018
     );
   }
 
   if (!ball.launched) return;
 
-  // Gravedad
   ball.vy += GRAVITY;
 
-  // Límite de velocidad
-  const speed = Math.hypot(ball.vx,ball.vy);
+  const speed = Math.hypot(ball.vx, ball.vy);
 
-  if (speed>MAX_BALL_SPEED) {
-    ball.vx = ball.vx/speed*MAX_BALL_SPEED;
-    ball.vy = ball.vy/speed*MAX_BALL_SPEED;
+  if (speed > MAX_BALL_SPEED) {
+    ball.vx = ball.vx / speed * MAX_BALL_SPEED;
+    ball.vy = ball.vy / speed * MAX_BALL_SPEED;
   }
 
-  // Subpasos para evitar atravesar paredes
   const steps = Math.max(
     1,
-    Math.min(20,Math.ceil(speed/2))
+    Math.min(24, Math.ceil(speed / 1.5))
   );
 
-  for (let i=0;i<steps;i++) {
-    ball.x += ball.vx/steps;
-    ball.y += ball.vy/steps;
+  for (let i = 0; i < steps; i++) {
+    ball.x += ball.vx / steps;
+    ball.y += ball.vy / steps;
 
-    for (let pass=0;pass<2;pass++) {
+    for (let pass = 0; pass < 2; pass++) {
       collisionWalls.forEach(w => {
-        collideWall(w[0],w[1]);
+        collideWall(w[0], w[1]);
       });
     }
+
+    collideBumpers();
+    collideTargets();
 
     collideFlipper(flippers.left);
     collideFlipper(flippers.right);
@@ -639,81 +684,39 @@ function update() {
   ball.vx *= 0.999;
   ball.vy *= 0.999;
 
-  collideBumpers();
-  collideTargets();
+  ball.trail.push({ x: ball.x, y: ball.y });
 
-  ball.trail.push({x:ball.x,y:ball.y});
-
-  if (ball.trail.length>12) {
+  if (ball.trail.length > 12) {
     ball.trail.shift();
   }
 
-  // Zona de pérdida
-  if (ball.y>825 && ball.x>230 && ball.x<370) {
+  // Zona de pérdida inferior
+  if (ball.y > 835 && ball.x > 220 && ball.x < 380) {
     loseBall();
     return;
   }
 
   if (
-    ball.y>H+ball.r ||
-    ball.x<-ball.r ||
-    ball.x>W+ball.r
+    ball.y > H + ball.r ||
+    ball.x < -ball.r ||
+    ball.x > W + ball.r
   ) {
     loseBall();
     return;
   }
 
-  // Detección de pelota trabada
-  const currentSpeed = Math.hypot(ball.vx,ball.vy);
+  const currentSpeed = Math.hypot(ball.vx, ball.vy);
 
-  if (currentSpeed<0.35) {
+  if (currentSpeed < 0.35) {
     stuckFrames++;
   } else {
     stuckFrames = 0;
   }
 
-  if (stuckFrames>240 && !rescueShown) {
+  if (stuckFrames > 240 && !rescueShown) {
     rescueShown = true;
     stuckPrompt.classList.remove("hidden");
   }
-}
-
-// ==========================================
-// DIBUJO DEL RESORTE
-// ==========================================
-
-function drawSpring() {
-  const x = 570;
-  const bottom = 800;
-  const compression = springCompression;
-
-  const top = 735+compression*45;
-  const coils = 9;
-  const amplitude = 9;
-
-  ctx.save();
-
-  ctx.strokeStyle = "#f2c45c";
-  ctx.lineWidth = 4;
-  ctx.shadowColor = "#ffc75e";
-  ctx.shadowBlur = 12;
-
-  ctx.beginPath();
-  ctx.moveTo(x,bottom);
-
-  for (let i=0;i<=coils*2;i++) {
-    const y = bottom-(bottom-top)*i/(coils*2);
-    const offset = i===0 || i===coils*2
-      ? 0
-      : (i%2===0 ? amplitude : -amplitude);
-
-    ctx.lineTo(x+offset,y);
-  }
-
-  ctx.lineTo(x,top-8);
-  ctx.stroke();
-
-  ctx.restore();
 }
 
 // ==========================================
@@ -723,34 +726,94 @@ function drawSpring() {
 function drawFlipper(f) {
   const p = getFlipperPoints(f);
 
+  const angle = f.angle;
+  const nx = -Math.sin(angle);
+  const ny = Math.cos(angle);
+
+  const half = f.thickness;
+
+  const a = {
+    x: p.x1 + nx * half,
+    y: p.y1 + ny * half
+  };
+
+  const b = {
+    x: p.x2 + nx * half * 0.55,
+    y: p.y2 + ny * half * 0.55
+  };
+
+  const c = {
+    x: p.x2 - nx * half * 0.55,
+    y: p.y2 - ny * half * 0.55
+  };
+
+  const d = {
+    x: p.x1 - nx * half,
+    y: p.y1 - ny * half
+  };
+
   ctx.save();
 
-  ctx.lineCap = "round";
-  ctx.lineWidth = 17;
-
-  ctx.shadowBlur = 16;
-  ctx.shadowColor = "#00cfff";
+  ctx.shadowColor = "#ffb52f";
+  ctx.shadowBlur = 14;
 
   const gradient = ctx.createLinearGradient(
-    p.x1,p.y1,p.x2,p.y2
+    p.x1, p.y1, p.x2, p.y2
   );
 
-  gradient.addColorStop(0,"#fff0b0");
-  gradient.addColorStop(0.5,"#e6b84d");
-  gradient.addColorStop(1,"#fff8dc");
-
-  ctx.strokeStyle = gradient;
+  gradient.addColorStop(0, "#fff1b2");
+  gradient.addColorStop(0.35, "#f6bd48");
+  gradient.addColorStop(0.7, "#c47a19");
+  gradient.addColorStop(1, "#fff0ad");
 
   ctx.beginPath();
-  ctx.moveTo(p.x1,p.y1);
-  ctx.lineTo(p.x2,p.y2);
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.quadraticCurveTo(
+    p.x2 + nx * 2,
+    p.y2 + ny * 2,
+    c.x,
+    c.y
+  );
+  ctx.lineTo(d.x, d.y);
+  ctx.quadraticCurveTo(
+    p.x1 - nx * 2,
+    p.y1 - ny * 2,
+    a.x,
+    a.y
+  );
+
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  ctx.strokeStyle = "#fff0b2";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Brillo interior
+  ctx.beginPath();
+  ctx.moveTo(
+    p.x1 + nx * 4,
+    p.y1 + ny * 4
+  );
+  ctx.lineTo(
+    p.x2 + nx * 2,
+    p.y2 + ny * 2
+  );
+
+  ctx.strokeStyle = "rgba(255,255,230,0.8)";
+  ctx.lineWidth = 2;
   ctx.stroke();
 
   // Eje de giro
   ctx.beginPath();
-  ctx.arc(f.x,f.y,9,0,Math.PI*2);
-  ctx.fillStyle = "#f7d477";
+  ctx.arc(f.x, f.y, 7, 0, Math.PI * 2);
+  ctx.fillStyle = "#e5a832";
   ctx.fill();
+
+  ctx.strokeStyle = "#fff0b2";
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
   ctx.restore();
 }
@@ -760,14 +823,14 @@ function drawFlipper(f) {
 // ==========================================
 
 function drawBall() {
-  ball.trail.forEach((p,i) => {
+  ball.trail.forEach((p, i) => {
     ctx.beginPath();
     ctx.arc(
       p.x,
       p.y,
-      ball.r*(i/ball.trail.length)*0.7,
+      ball.r * (i / ball.trail.length) * 0.7,
       0,
-      Math.PI*2
+      Math.PI * 2
     );
 
     ctx.fillStyle = "rgba(255,220,140,0.25)";
@@ -775,16 +838,20 @@ function drawBall() {
   });
 
   const gradient = ctx.createRadialGradient(
-    ball.x-4,ball.y-4,2,
-    ball.x,ball.y,ball.r+3
+    ball.x - 4,
+    ball.y - 4,
+    2,
+    ball.x,
+    ball.y,
+    ball.r + 3
   );
 
-  gradient.addColorStop(0,"#ffffff");
-  gradient.addColorStop(0.45,"#fff2c9");
-  gradient.addColorStop(1,"#c5a15b");
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.45, "#fff2c9");
+  gradient.addColorStop(1, "#c5a15b");
 
   ctx.beginPath();
-  ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
 
   ctx.fillStyle = gradient;
   ctx.fill();
@@ -795,30 +862,29 @@ function drawBall() {
 }
 
 // ==========================================
-// FONDO Y DIBUJO GENERAL
+// FONDO
 // ==========================================
 
 function drawBackground() {
   ctx.fillStyle = "#080d20";
-  ctx.fillRect(0,0,W,H);
+  ctx.fillRect(0, 0, W, H);
 
   if (boardImageLoaded) {
-    ctx.drawImage(boardImage,0,0,W,H);
+    ctx.drawImage(boardImage, 0, 0, W, H);
   } else {
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 20px Arial";
     ctx.textAlign = "center";
-    ctx.fillText("CARGANDO NEXUS RAY...",W/2,H/2);
+    ctx.fillText("CARGANDO NEXUS RAY...", W / 2, H / 2);
   }
 }
 
 function draw() {
-  ctx.clearRect(0,0,W,H);
+  ctx.clearRect(0, 0, W, H);
 
   drawBackground();
 
-  // Elementos animados sobre el tablero
-  drawSpring();
+  // Las paletas y la pelota se dibujan sobre el tablero
   drawFlipper(flippers.left);
   drawFlipper(flippers.right);
   drawBall();
@@ -829,14 +895,13 @@ function draw() {
 // ==========================================
 
 function resetBall() {
-  ball.x = 570;
-  ball.y = 770;
+  ball.x = 554;
+  ball.y = 790;
   ball.vx = 0;
   ball.vy = 0;
   ball.r = 10;
 
   ball.launched = false;
-  ball.inLaunchLane = false;
   ball.trail = [];
 
   springCompression = 0;
@@ -848,10 +913,13 @@ function resetBall() {
   leftPressed = false;
   rightPressed = false;
 
-  bumpers.forEach(b => b.inside=false);
+  bumpers.forEach(b => b.inside = false);
 
   flippers.left.angle = flippers.left.restAngle;
   flippers.right.angle = flippers.right.restAngle;
+
+  flippers.left.hit = false;
+  flippers.right.hit = false;
 
   stuckPrompt.classList.add("hidden");
 }
@@ -863,7 +931,7 @@ function startGame() {
   scoreElement.textContent = "0";
   updateLives();
 
-  targets.forEach(t => t.hit=false);
+  targets.forEach(t => t.hit = false);
 
   playing = true;
 
@@ -873,7 +941,7 @@ function startGame() {
 
   resetBall();
 
-  playTone(500,0.15);
+  playTone(500, 0.15);
 }
 
 function loseBall() {
@@ -882,7 +950,7 @@ function loseBall() {
   lives--;
   updateLives();
 
-  if (lives<=0) {
+  if (lives <= 0) {
     showGameOver();
   } else {
     resetBall();
@@ -906,7 +974,7 @@ function rescueBall() {
   lives--;
   updateLives();
 
-  if (lives<=0) {
+  if (lives <= 0) {
     showGameOver();
   } else {
     resetBall();
@@ -917,9 +985,9 @@ function rescueBall() {
 // BOTONES
 // ==========================================
 
-startButton.addEventListener("click",startGame);
-restartButton.addEventListener("click",startGame);
-rescueButton.addEventListener("click",rescueBall);
+startButton.addEventListener("click", startGame);
+restartButton.addEventListener("click", startGame);
+rescueButton.addEventListener("click", rescueBall);
 
 // ==========================================
 // BUCLE PRINCIPAL
@@ -932,7 +1000,10 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
+// ==========================================
 // INICIALIZACIÓN
+// ==========================================
+
 playing = false;
 
 startScreen.classList.remove("hidden");
