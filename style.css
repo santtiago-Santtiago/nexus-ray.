@@ -5,53 +5,59 @@
   padding: 0;
 }
 
-[hidden] {
-  display: none !important;
-}
-
-html,
-body {
+html, body {
   width: 100%;
   min-height: 100%;
-  background: #080e15;
-  color: #dce8e9;
+  background: #10101b;
+  color: white;
   font-family: Arial, sans-serif;
-  overflow: hidden;
-  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
-#game {
-  width: 100%;
-  height: 100dvh;
-  min-height: 420px;
+body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12px 8px 20px;
+}
+
+#gameContainer {
+  width: min(100%, 540px);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 8px 12px;
-  gap: 7px;
+  gap: 12px;
 }
 
-.topbar {
-  width: 100%;
-  max-width: 650px;
+.top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-shrink: 0;
-  padding: 5px 8px;
+  padding: 10px 14px;
+  background: linear-gradient(145deg, #27233a, #11111d);
+  border: 2px solid #a77b38;
+  border-radius: 12px;
+  box-shadow: 0 0 14px #d49b3b33;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
 }
 
 .brand h1 {
-  font-size: 23px;
-  letter-spacing: 4px;
-  color: #b8d0d3;
+  font-size: 19px;
+  letter-spacing: 3px;
+  color: #f5d18b;
+  text-shadow: 0 0 9px #d99a36;
 }
 
-.brand p {
-  font-size: 9px;
-  letter-spacing: 4px;
-  color: #638994;
-  margin-top: 3px;
+.brand-light {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffcf65;
+  box-shadow: 0 0 12px #ffbd48;
 }
 
 .score-panel {
@@ -62,153 +68,170 @@ body {
 }
 
 .score-panel span {
+  color: #c6b6a0;
   font-size: 9px;
   letter-spacing: 2px;
-  color: #819da4;
 }
 
 .score-panel strong {
+  color: #ffe2a1;
   font-size: 23px;
-  letter-spacing: 2px;
-  color: #d8e6e5;
   font-variant-numeric: tabular-nums;
 }
 
-#arena {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+.machine {
   width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  padding: 7px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #d4a64d, #5a3519 35%, #d7a84d 70%, #3b2416);
+  box-shadow:
+    0 0 0 2px #27170e,
+    0 0 20px #d39a4544,
+    0 12px 30px #000a;
+}
+
+.machine-frame {
+  position: relative;
+  width: 100%;
   overflow: hidden;
+  border: 3px solid #5c371b;
+  border-radius: 13px;
+  background: #090b17;
+  box-shadow: inset 0 0 20px #000;
+  line-height: 0;
 }
 
 #gameCanvas {
   display: block;
-  height: 100%;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  height: auto;
   aspect-ratio: 2 / 3;
-  object-fit: contain;
-  background: #0b1721;
-  border: 1px solid #405762;
-  border-radius: 8px;
   touch-action: none;
+  background: #101321;
 }
 
-.overlay {
+.game-screen {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 16px;
-  background: rgba(5, 13, 20, 0.88);
-  text-align: center;
-  z-index: 5;
   padding: 20px;
+  background: #080713b8;
+  backdrop-filter: blur(4px);
+  line-height: normal;
 }
 
-.overlay h2 {
-  color: #c1d7da;
-  font-size: clamp(24px, 6vw, 38px);
-  letter-spacing: 5px;
+.game-screen[hidden] {
+  display: none;
 }
 
-.overlay p {
-  color: #82a7ae;
+.screen-box {
+  width: 100%;
+  max-width: 300px;
+  padding: 28px 18px;
+  text-align: center;
+  border: 2px solid #d7a44d;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #29203b, #11101d);
+  box-shadow: 0 0 25px #e4a33c55;
+}
+
+.screen-box h2 {
+  color: #ffda91;
+  font-size: 29px;
+  letter-spacing: 3px;
+  text-shadow: 0 0 12px #e7a43e;
+}
+
+.screen-box p {
+  margin: 12px 0 23px;
+  color: #d6c4a6;
   font-size: 12px;
   letter-spacing: 3px;
 }
 
 button {
-  border: 1px solid #6d929c;
-  color: #e2eeee;
-  background: #263f4a;
-  border-radius: 8px;
-  font-weight: bold;
-  letter-spacing: 1px;
+  border: none;
   cursor: pointer;
+  font-weight: bold;
   -webkit-tap-highlight-color: transparent;
-  touch-action: none;
+  user-select: none;
 }
 
-button:active {
-  background: #456a75;
-  transform: scale(0.97);
-}
-
-.overlay button {
-  padding: 15px 25px;
-  font-size: 13px;
-  margin-top: 10px;
+.screen-box button {
+  width: 100%;
+  padding: 15px;
+  border: 2px solid #ffe0a0;
+  border-radius: 10px;
+  color: #251608;
+  background: linear-gradient(#ffe4a2, #c98a34);
+  box-shadow: 0 4px 0 #70451c, 0 0 16px #e9b44d66;
+  font-size: 14px;
+  letter-spacing: 1px;
 }
 
 .controls {
-  width: 100%;
-  max-width: 600px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 15px;
-  flex-shrink: 0;
-  padding: 2px 5px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .controls button {
-  height: 48px;
-  min-width: 75px;
-  font-size: 20px;
+  height: 58px;
+  border-radius: 14px;
+  touch-action: none;
+  box-shadow: 0 5px 0 #15101b, 0 0 12px #0008;
 }
 
 .flipper-button {
   flex: 1;
-  max-width: 120px;
+  color: #fff0c9;
+  border: 2px solid #e3b45e;
+  background: linear-gradient(145deg, #9b512b, #51251b);
+  font-size: 27px;
+}
+
+.flipper-button:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #15101b;
+  background: linear-gradient(145deg, #d37b38, #813c24);
 }
 
 .launch-button {
   flex: 1.3;
-  max-width: 180px;
-  font-size: 13px !important;
-  background: #344e57;
+  color: #291808;
+  border: 2px solid #ffe0a0;
+  background: linear-gradient(145deg, #ffe5a5, #bd7d2d);
+  font-size: 15px;
+  letter-spacing: 2px;
 }
 
-.hint {
-  flex-shrink: 0;
-  color: #78949b;
-  font-size: 9px;
-  letter-spacing: 1px;
+.launch-button:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #15101b;
+}
+
+.instructions {
+  color: #a99d91;
   text-align: center;
-  padding-bottom: 3px;
+  font-size: 11px;
+  letter-spacing: .5px;
+  line-height: 1.5;
 }
 
-@media (orientation: landscape) {
-  #game {
-    padding: 5px 12px;
-    gap: 4px;
-  }
-
-  .topbar {
-    max-width: 720px;
-    padding: 2px 8px;
+@media (max-width: 380px) {
+  body {
+    padding: 7px 5px 15px;
   }
 
   .brand h1 {
-    font-size: 18px;
-  }
-
-  .score-panel strong {
-    font-size: 18px;
+    font-size: 16px;
   }
 
   .controls button {
-    height: 40px;
-  }
-
-  .hint {
-    font-size: 8px;
+    height: 53px;
   }
 }
