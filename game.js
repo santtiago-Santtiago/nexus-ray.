@@ -1,4 +1,3 @@
-
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -9,6 +8,8 @@ let playing = false;
 let score = 0;
 let lives = 3;
 let frame = 0;
+let stuckFrames = 0;
+let springCompression = 0;
 
 const ball = {
   x: 571,
@@ -33,8 +34,6 @@ const rightPivot = { x: 380, y: 790 };
 
 const flipperLength = 100.5;
 const flipperRadius = 13;
-
-let stuckFrames = 0;
 
 /* =========================
    AUDIO
@@ -123,6 +122,7 @@ function soundEffect(type) {
   if (type === "launch") {
     playTone(260, 0.12, "triangle", 0.07);
     playTone(520, 0.2, "sine", 0.05, 0.06);
+    playTone(780, 0.18, "triangle", 0.045, 0.12);
   }
 
   if (type === "lose") {
@@ -293,7 +293,7 @@ const targets = [
 ];
 
 /* =========================
-   RIELES Y PISTA DE SALIDA
+   RIELES Y PISTA
 ========================= */
 
 const walls = [];
@@ -334,11 +334,14 @@ addCurve([
   {x:218,y:820}
 ]);
 
-/* Lateral derecho */
+/* Lateral derecho con abertura de entrada */
 
 addCurve([
   {x:495,y:45},
-  {x:524,y:100},
+  {x:524,y:100}
+]);
+
+addCurve([
   {x:518,y:170},
   {x:488,y:230},
   {x:517,y:300},
@@ -410,24 +413,35 @@ addCurve([
   {x:335,y:835}
 ]);
 
-/* Carril de lanzamiento derecho */
+/* Carril de lanzamiento: pared interior */
 
 addCurve([
-  {x:552,y:130},
-  {x:552,y:810}
-], 12, "lane");
+  {x:552,y:810},
+  {x:552,y:180},
+  {x:545,y:155},
+  {x:530,y:135},
+  {x:510,y:120},
+  {x:490,y:115}
+], 8, "lane");
+
+/* Carril de lanzamiento: pared exterior */
 
 addCurve([
+  {x:590,y:810},
   {x:590,y:130},
-  {x:590,y:810}
-], 12, "lane");
+  {x:580,y:105},
+  {x:560,y:85},
+  {x:535,y:75},
+  {x:510,y:75}
+], 8, "lane");
+
+/* Riel visual y físico de entrada */
 
 addCurve([
-  {x:552,y:130},
-  {x:540,y:108},
-  {x:520,y:91},
-  {x:495,y:78}
-], 4, "lane");
+  {x:490,y:115},
+  {x:475,y:120},
+  {x:465,y:135}
+], 5, "lane");
 
 const railPath = new Path2D();
 
@@ -452,9 +466,7 @@ function showGameOver() {
   playing = false;
   stopMusic();
 
-  document.getElementById("finalScore").textContent =
-    "PUNTUACIÓN: " + score;
-
+  document.getElementById("finalScore").textContent = score;
   document.getElementById("gameOver").hidden = false;
   document.getElementById("stuckPrompt").hidden = true;
 }
@@ -473,6 +485,7 @@ function resetBall() {
   ball.trail = [];
   ball.flipperLock = 0;
 
+  springCompression = 0;
   stuckFrames = 0;
 
   const prompt = document.getElementById("stuckPrompt");
@@ -506,7 +519,6 @@ function startGame() {
   document.getElementById("gameOver").hidden = true;
 
   updateLivesDisplay();
-
   startMusic();
 }
 
@@ -516,9 +528,12 @@ function launchBall() {
   ball.launched = true;
   ball.inLaunchLane = true;
 
-  ball.vx = 0;
-  ball.vy = -17;
+  /* Impulso fuerte del resorte */
 
+  ball.vx = 0;
+  ball.vy = -25;
+
+  springCompression = 1;
   stuckFrames = 0;
 
   document.getElementById("stuckPrompt").hidden = true;
@@ -560,7 +575,6 @@ function rescueBall() {
 
 function addScore(points) {
   score += points;
-
   document.getElementById("score").textContent = score;
 }
 
@@ -734,6 +748,49 @@ function updateFlippers() {
 }
 
 /* =========================
+   FÍSICA DEL LANZADOR CURVO
+========================= */
+
+function updateLaunchLane() {
+  /*
+    La pelota sigue una trayectoria curva:
+    empieza a la derecha y se desplaza
+    hacia la abertura del tablero.
+  */
+
+  const progress = Math.max(
+    0,
+    Math.min(1, (770 - ball.y) / 625)
+  );
+
+  const targetX = 571 - progress * 71;
+
+  const correction = (targetX - ball.x) * 0.055;
+
+  ball.vx += correction;
+  ball.vx = Math.max(-7, Math.min(7, ball.vx));
+
+  /*
+    Al llegar a la curva superior,
+    sale del carril y entra al tablero.
+  */
+
+  if (ball.y <= 125 && ball.x <= 515) {
+    ball.inLaunchLane = false;
+
+    ball.x = 500;
+    ball.y = 125;
+
+    ball.vx = -7.5;
+    ball.vy = 2.5;
+
+    ball.trail = [];
+
+    soundEffect("target");
+  }
+}
+
+/* =========================
    ACTUALIZACIÓN DEL JUEGO
 ========================= */
 
@@ -741,6 +798,12 @@ function update() {
   frame++;
 
   updateFlippers();
+
+  springCompression *= 0.82;
+
+  if (springCompression < 0.01) {
+    springCompression = 0;
+  }
 
   bumpers.forEach(b => {
     if (b.flash > 0) b.flash--;
@@ -779,31 +842,8 @@ function update() {
 
     walls.forEach(collideWall);
 
-    /* Física especial del carril de lanzamiento */
-
     if (ball.inLaunchLane) {
-      if (ball.x < 562) {
-        ball.x = 562;
-        ball.vx = Math.abs(ball.vx) * 0.5;
-      }
-
-      if (ball.x > 580) {
-        ball.x = 580;
-        ball.vx = -Math.abs(ball.vx) * 0.5;
-      }
-
-      if (ball.y <= 132) {
-        ball.inLaunchLane = false;
-
-        ball.x = 530;
-        ball.y = 135;
-
-        ball.vx = -4.8;
-        ball.vy = 1.5;
-
-        ball.trail = [];
-      }
-
+      updateLaunchLane();
       continue;
     }
 
@@ -839,7 +879,10 @@ function update() {
       ball.vy = Math.abs(ball.vy) * 0.8;
     }
 
-    /* Única zona de pérdida: centro de las paletas */
+    /*
+      Única zona de pérdida:
+      el espacio central entre las paletas.
+    */
 
     if (ball.y + ball.r >= 835) {
       if (ball.x > 265 && ball.x < 335) {
@@ -863,7 +906,7 @@ function update() {
     }
   }
 
-  /* Detección de bolita trabada */
+  /* Detección de pelota trabada */
 
   const currentSpeed = Math.hypot(ball.vx, ball.vy);
 
@@ -903,37 +946,122 @@ function drawBackground() {
 function drawLaunchLane() {
   ctx.save();
 
-  const gradient = ctx.createLinearGradient(550, 0, 590, 0);
+  /* Fondo del carril */
+
+  const gradient = ctx.createLinearGradient(500, 0, 590, 0);
 
   gradient.addColorStop(0, "#211629");
   gradient.addColorStop(0.5, "#493047");
   gradient.addColorStop(1, "#171322");
 
   ctx.fillStyle = gradient;
-  ctx.fillRect(552, 130, 38, 680);
+
+  ctx.beginPath();
+  ctx.moveTo(552, 810);
+  ctx.lineTo(552, 180);
+  ctx.quadraticCurveTo(545, 145, 510, 120);
+  ctx.lineTo(490, 115);
+  ctx.lineTo(510, 75);
+  ctx.quadraticCurveTo(565, 65, 590, 130);
+  ctx.lineTo(590, 810);
+  ctx.closePath();
+  ctx.fill();
+
+  /* Riel interior curvo */
+
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
   ctx.strokeStyle = "#b77d3e";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 5;
 
   ctx.beginPath();
-  ctx.moveTo(552, 130);
-  ctx.lineTo(552, 810);
-  ctx.moveTo(590, 130);
-  ctx.lineTo(590, 810);
+  ctx.moveTo(552, 810);
+  ctx.lineTo(552, 180);
+  ctx.quadraticCurveTo(545, 145, 510, 120);
+  ctx.lineTo(490, 115);
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(255,220,150,0.3)";
-  ctx.lineWidth = 1;
+  /* Riel exterior curvo */
 
   ctx.beginPath();
-  ctx.moveTo(561, 145);
-  ctx.lineTo(561, 795);
+  ctx.moveTo(590, 810);
+  ctx.lineTo(590, 130);
+  ctx.quadraticCurveTo(580, 90, 535, 75);
+  ctx.lineTo(510, 75);
   ctx.stroke();
+
+  /* Brillo de los rieles */
+
+  ctx.strokeStyle = "rgba(255,220,150,0.45)";
+  ctx.lineWidth = 1.5;
+
+  ctx.beginPath();
+  ctx.moveTo(561, 795);
+  ctx.lineTo(561, 185);
+  ctx.stroke();
+
+  /* Entrada al tablero */
+
+  ctx.shadowColor = "#f6c46c";
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = "#ffe0a0";
+  ctx.lineWidth = 4;
+
+  ctx.beginPath();
+  ctx.arc(493, 125, 13, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
 
   ctx.fillStyle = "#f1c36e";
   ctx.font = "bold 10px Arial";
   ctx.textAlign = "center";
+  ctx.fillText("ENTRADA", 510, 165);
+
   ctx.fillText("LANZADOR", 571, 690);
+
+  /* Resorte */
+
+  drawSpring();
+
+  ctx.restore();
+}
+
+function drawSpring() {
+  ctx.save();
+
+  const baseY = 865;
+  const topY = 815 + springCompression * 18;
+  const centerX = 571;
+
+  ctx.strokeStyle = "#d7a54f";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+
+  ctx.shadowColor = "#f6bd5d";
+  ctx.shadowBlur = 9;
+
+  ctx.beginPath();
+  ctx.moveTo(centerX, baseY);
+
+  const coils = 7;
+  const height = baseY - topY;
+
+  for (let i = 0; i <= coils; i++) {
+    const y = baseY - (height / coils) * i;
+    const x = centerX + (i % 2 === 0 ? -9 : 9);
+
+    ctx.lineTo(x, y);
+  }
+
+  ctx.lineTo(centerX, topY);
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = "#e9bd69";
+  ctx.fillRect(553, 865, 36, 8);
 
   ctx.restore();
 }
@@ -1230,11 +1358,7 @@ function draw() {
     ctx.font = "bold 13px Arial";
     ctx.textAlign = "center";
 
-    ctx.fillText(
-      "PRESIONÁ LANZAR",
-      571,
-      735
-    );
+    ctx.fillText("PRESIONÁ LANZAR", 571, 735);
 
     ctx.restore();
   }
