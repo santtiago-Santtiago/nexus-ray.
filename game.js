@@ -29,19 +29,17 @@ let rightPressed = false;
 let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
-
-// Progreso independiente del carril de lanzamiento
 let launchProgress = 0;
 
 const ball = {
-  x: 570,
-  y: 770,
-  vx: 0,
-  vy: 0,
-  r: 10,
-  launched: false,
-  inLaunchLane: false,
-  trail: []
+  x:570,
+  y:770,
+  vx:0,
+  vy:0,
+  r:10,
+  launched:false,
+  inLaunchLane:false,
+  trail:[]
 };
 
 const bumpers = [
@@ -60,14 +58,15 @@ const targets = [
   {x:285,y:545,w:70,h:18,hit:false}
 ];
 
+// Paredes principales
 const walls = [
   [{x:45,y:70},{x:45,y:760}],
   [{x:45,y:760},{x:85,y:830}],
   [{x:45,y:70},{x:495,y:45}],
 
-  // Abertura derecha del carril
+  // Entrada derecha: se elimina la pared que bloqueaba
+  // la abertura turquesa.
   [{x:495,y:45},{x:520,y:90}],
-  [{x:520,y:260},{x:545,y:350}],
   [{x:545,y:350},{x:535,y:510}],
   [{x:535,y:510},{x:500,y:680}],
   [{x:500,y:680},{x:450,y:800}],
@@ -81,32 +80,77 @@ const walls = [
   [{x:390,y:335},{x:460,y:310}],
   [{x:460,y:310},{x:505,y:350}],
   [{x:80,y:590},{x:145,y:630}],
-  [{x:455,y:630},{x:515,y:585}],
-
-  // Guías inferiores
-  [{x:85,y:830},{x:205,y:770}],
-  [{x:395,y:770},{x:450,y:800}]
+  [{x:455,y:630},{x:515,y:585}]
 ];
 
-// Paredes físicas del carril derecho curvo
+// Laterales del carril de lanzamiento
 const extraCollisionWalls = [
-  // Lateral interior
   [{x:552,y:810},{x:552,y:250}],
   [{x:552,y:250},{x:550,y:205}],
   [{x:550,y:205},{x:520,y:175}],
   [{x:520,y:175},{x:485,y:150}],
 
-  // Lateral exterior
   [{x:590,y:810},{x:590,y:230}],
   [{x:590,y:230},{x:590,y:130}],
   [{x:590,y:130},{x:550,y:105}],
   [{x:550,y:105},{x:490,y:85}]
 ];
 
-const collisionWalls = walls.concat(extraCollisionWalls);
+// Crea segmentos físicos siguiendo una curva
+function makeCurveWalls(p0,p1,p2,steps=18) {
+  const segments = [];
+  let previous = p0;
+
+  for (let i=1;i<=steps;i++) {
+    const t = i/steps;
+    const mt = 1-t;
+
+    const current = {
+      x:mt*mt*p0.x+2*mt*t*p1.x+t*t*p2.x,
+      y:mt*mt*p0.y+2*mt*t*p1.y+t*t*p2.y
+    };
+
+    segments.push([previous,current]);
+    previous = current;
+  }
+
+  return segments;
+}
+
+// Curvas inferiores: conducen la bolita hacia las paletas
+const leftBottomCurve = {
+  start:{x:85,y:830},
+  control:{x:135,y:785},
+  end:{x:205,y:755}
+};
+
+const rightBottomCurve = {
+  start:{x:395,y:755},
+  control:{x:465,y:785},
+  end:{x:515,y:830}
+};
+
+const bottomCollisionWalls = [
+  ...makeCurveWalls(
+    leftBottomCurve.start,
+    leftBottomCurve.control,
+    leftBottomCurve.end
+  ),
+  ...makeCurveWalls(
+    rightBottomCurve.start,
+    rightBottomCurve.control,
+    rightBottomCurve.end
+  )
+];
+
+const collisionWalls = [
+  ...walls,
+  ...extraCollisionWalls,
+  ...bottomCollisionWalls
+];
 
 const flippers = {
-  left: {
+  left:{
     x:205,
     y:770,
     length:80,
@@ -114,7 +158,7 @@ const flippers = {
     active:false,
     contactLock:false
   },
-  right: {
+  right:{
     x:395,
     y:770,
     length:80,
@@ -156,40 +200,40 @@ function playTone(frequency,duration,type="sine",volume=0.04) {
     gain.gain.setValueAtTime(volume,audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(
       0.001,
-      audioContext.currentTime + duration
+      audioContext.currentTime+duration
     );
 
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
 
     oscillator.start();
-    oscillator.stop(audioContext.currentTime + duration);
+    oscillator.stop(audioContext.currentTime+duration);
   } catch(error) {
     console.log("Audio no disponible");
   }
 }
 
 function soundEffect(kind) {
-  if (kind === "bumper") {
+  if (kind==="bumper") {
     playTone(650,0.15);
     setTimeout(() => playTone(900,0.12),50);
   }
 
-  if (kind === "target") {
+  if (kind==="target") {
     playTone(500,0.12,"triangle");
     setTimeout(() => playTone(750,0.15,"triangle"),80);
   }
 
-  if (kind === "flipper") {
+  if (kind==="flipper") {
     playTone(180,0.08,"square",0.025);
   }
 
-  if (kind === "launch") {
+  if (kind==="launch") {
     playTone(90,0.25,"sawtooth",0.07);
     setTimeout(() => playTone(420,0.2),100);
   }
 
-  if (kind === "lose") {
+  if (kind==="lose") {
     playTone(130,0.4,"triangle");
   }
 }
@@ -230,7 +274,7 @@ function startGame() {
   scoreElement.textContent = "0";
   updateLives();
 
-  targets.forEach(target => target.hit = false);
+  targets.forEach(target => target.hit=false);
 
   playing = true;
 
@@ -260,7 +304,7 @@ function loseBall() {
   lives--;
   updateLives();
 
-  if (lives <= 0) {
+  if (lives<=0) {
     showGameOver();
   } else {
     resetBall();
@@ -292,7 +336,7 @@ function rescueBall() {
   lives--;
   updateLives();
 
-  if (lives <= 0) {
+  if (lives<=0) {
     showGameOver();
   } else {
     resetBall();
@@ -311,60 +355,68 @@ const rightButton = document.getElementById("rightFlipper");
 leftButton.addEventListener("pointerdown",e => {
   e.preventDefault();
   leftPressed = true;
-
-  if (leftButton.setPointerCapture) {
-    leftButton.setPointerCapture(e.pointerId);
-  }
+  leftButton.setPointerCapture(e.pointerId);
 });
 
 leftButton.addEventListener("pointerup",() => {
   leftPressed = false;
+  flippers.left.contactLock = false;
 });
 
 leftButton.addEventListener("pointerleave",() => {
   leftPressed = false;
+  flippers.left.contactLock = false;
 });
 
 leftButton.addEventListener("pointercancel",() => {
   leftPressed = false;
+  flippers.left.contactLock = false;
 });
 
 rightButton.addEventListener("pointerdown",e => {
   e.preventDefault();
   rightPressed = true;
-
-  if (rightButton.setPointerCapture) {
-    rightButton.setPointerCapture(e.pointerId);
-  }
+  rightButton.setPointerCapture(e.pointerId);
 });
 
 rightButton.addEventListener("pointerup",() => {
   rightPressed = false;
+  flippers.right.contactLock = false;
 });
 
 rightButton.addEventListener("pointerleave",() => {
   rightPressed = false;
+  flippers.right.contactLock = false;
 });
 
 rightButton.addEventListener("pointercancel",() => {
   rightPressed = false;
+  flippers.right.contactLock = false;
 });
 
-// Evita que los controles queden activos al soltar fuera
 window.addEventListener("pointerup",() => {
   leftPressed = false;
   rightPressed = false;
+  flippers.left.contactLock = false;
+  flippers.right.contactLock = false;
 });
 
 window.addEventListener("keydown",e => {
-  if (e.key === "ArrowLeft" || e.key === "a") leftPressed = true;
-  if (e.key === "ArrowRight" || e.key === "d") rightPressed = true;
-  if (e.code === "Space") launchBall();
+  if (e.key==="ArrowLeft" || e.key==="a") leftPressed = true;
+  if (e.key==="ArrowRight" || e.key==="d") rightPressed = true;
+  if (e.code==="Space") launchBall();
 });
 
 window.addEventListener("keyup",e => {
-  if (e.key === "ArrowLeft" || e.key === "a") leftPressed = false;
-  if (e.key === "ArrowRight" || e.key === "d") rightPressed = false;
+  if (e.key==="ArrowLeft" || e.key==="a") {
+    leftPressed = false;
+    flippers.left.contactLock = false;
+  }
+
+  if (e.key==="ArrowRight" || e.key==="d") {
+    rightPressed = false;
+    flippers.right.contactLock = false;
+  }
 });
 
 function distanceToSegment(px,py,ax,ay,bx,by) {
@@ -372,7 +424,7 @@ function distanceToSegment(px,py,ax,ay,bx,by) {
   const dy = by-ay;
   const lengthSq = dx*dx+dy*dy;
 
-  if (lengthSq === 0) {
+  if (lengthSq===0) {
     return Math.hypot(px-ax,py-ay);
   }
 
@@ -385,13 +437,13 @@ function distanceToSegment(px,py,ax,ay,bx,by) {
   return Math.hypot(px-x,py-y);
 }
 
-// Colisión contra las paredes
+// Colisiones contra paredes
 function collideWall(a,b) {
   const dx = b.x-a.x;
   const dy = b.y-a.y;
   const lengthSq = dx*dx+dy*dy;
 
-  if (lengthSq === 0) return;
+  if (lengthSq===0) return;
 
   let t = ((ball.x-a.x)*dx+(ball.y-a.y)*dy)/lengthSq;
   t = Math.max(0,Math.min(1,t));
@@ -405,14 +457,14 @@ function collideWall(a,b) {
   const distance = Math.hypot(nx,ny);
   const collisionRadius = ball.r+4;
 
-  if (distance >= collisionRadius) return;
+  if (distance>=collisionRadius) return;
 
-  if (distance < 0.001) {
+  if (distance<0.001) {
     const length = Math.sqrt(lengthSq);
     nx = -dy/length;
     ny = dx/length;
 
-    if (ball.vx*nx+ball.vy*ny > 0) {
+    if (ball.vx*nx+ball.vy*ny>0) {
       nx = -nx;
       ny = -ny;
     }
@@ -423,7 +475,7 @@ function collideWall(a,b) {
 
   const dot = ball.vx*nx+ball.vy*ny;
 
-  if (dot < 0) {
+  if (dot<0) {
     const restitution = 0.88;
     ball.vx -= (1+restitution)*dot*nx;
     ball.vy -= (1+restitution)*dot*ny;
@@ -440,7 +492,7 @@ function collideBumpers() {
     const distance = Math.hypot(dx,dy);
     const minimum = ball.r+bumper.r;
 
-    if (distance < minimum && distance > 0) {
+    if (distance<minimum && distance>0) {
       const nx = dx/distance;
       const ny = dy/distance;
       const dot = ball.vx*nx+ball.vy*ny;
@@ -465,10 +517,10 @@ function collideTargets() {
     if (target.hit) return;
 
     if (
-      ball.x+ball.r > target.x &&
-      ball.x-ball.r < target.x+target.w &&
-      ball.y+ball.r > target.y &&
-      ball.y-ball.r < target.y+target.h
+      ball.x+ball.r>target.x &&
+      ball.x-ball.r<target.x+target.w &&
+      ball.y+ball.r>target.y &&
+      ball.y-ball.r<target.y+target.h
     ) {
       target.hit = true;
       ball.vy = -Math.abs(ball.vy)-3;
@@ -480,30 +532,32 @@ function collideTargets() {
   });
 }
 
-// Carril de lanzamiento guiado
+// Lanzamiento guiado hacia la abertura turquesa
 function updateLaunchLane() {
-  // Avanza por una trayectoria controlada
   launchProgress += 0.025;
 
-  if (launchProgress > 1) {
+  if (launchProgress>1) {
     launchProgress = 1;
   }
 
   const t = launchProgress;
 
-  // Curva suave: mantiene la bolita dentro del carril
-  ball.x = 570 - 25*t*t;
-  ball.y = 770 - 590*t;
+  // Se mantiene en el carril vertical y curva al llegar a la entrada
+  const curve = Math.max(0,Math.min(1,(t-0.78)/0.22));
+  const smoothCurve = curve*curve*(3-2*curve);
 
-  if (launchProgress >= 1) {
+  ball.x = 570-50*smoothCurve;
+  ball.y = 770-550*t;
+
+  if (launchProgress>=1) {
     ball.inLaunchLane = false;
 
-    // Entrada a la pista principal
-    ball.x = 545;
-    ball.y = 180;
+    // Sale por la abertura turquesa hacia el tablero
+    ball.x = 520;
+    ball.y = 220;
 
-    ball.vx = -8;
-    ball.vy = 3.5;
+    ball.vx = -7;
+    ball.vy = 2.5;
 
     ball.trail = [];
 
@@ -536,13 +590,15 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 }
 
-// La paleta golpea únicamente con una presión del jugador.
-// Un solo golpe por contacto: no repite el impulso cada fotograma.
+// La paleta no puede golpear si no está presionada.
+// Un solo golpe por cada presión, aunque se mantenga apretada.
 function collideFlipper(flipper) {
   if (!flipper.active) {
     flipper.contactLock = false;
     return;
   }
+
+  if (flipper.contactLock) return;
 
   const p = getFlipperPoints(flipper);
 
@@ -550,41 +606,34 @@ function collideFlipper(flipper) {
     ball.x,ball.y,p.x1,p.y1,p.x2,p.y2
   );
 
-  if (distance >= ball.r+9) {
-    flipper.contactLock = false;
-    return;
-  }
-
-  if (flipper.contactLock) return;
-
-  flipper.contactLock = true;
+  if (distance>=ball.r+9) return;
 
   const dx = p.x2-p.x1;
   const dy = p.y2-p.y1;
   const length = Math.hypot(dx,dy);
 
-  if (length === 0) return;
+  if (length===0) return;
 
   let nx = -dy/length;
   let ny = dx/length;
 
-  // Orienta el impulso hacia arriba
-  if (ny > 0) {
+  if (ny>0) {
     nx = -nx;
     ny = -ny;
   }
 
+  flipper.contactLock = true;
+
   const dot = ball.vx*nx+ball.vy*ny;
 
-  if (dot < 0) {
+  if (dot<0) {
     ball.vx -= 1.5*dot*nx;
     ball.vy -= 1.5*dot*ny;
   }
 
-  // Impulso manual de la paleta
   ball.vy -= 13;
 
-  if (flipper === flippers.left) {
+  if (flipper===flippers.left) {
     ball.vx += 3;
   } else {
     ball.vx -= 3;
@@ -603,13 +652,11 @@ function update() {
   updateFlippers();
 
   springCompression *= 0.82;
-  if (springCompression < 0.01) springCompression = 0;
+  if (springCompression<0.01) springCompression = 0;
 
   if (!ball.launched) return;
 
   if (ball.inLaunchLane) {
-    // Durante el lanzamiento la trayectoria es guiada.
-    // No se aplican otras colisiones que puedan expulsarla.
     updateLaunchLane();
   } else {
     ball.vy += 0.19;
@@ -620,7 +667,6 @@ function update() {
       Math.min(30,Math.ceil(speed/2.5))
     );
 
-    // Movimiento dividido en pasos pequeños
     for (let i=0;i<steps;i++) {
       ball.x += ball.vx/steps;
       ball.y += ball.vy/steps;
@@ -638,28 +684,26 @@ function update() {
     collideBumpers();
     collideTargets();
 
-    // Solo se comprueba el golpe si el jugador presiona
     collideFlipper(flippers.left);
     collideFlipper(flippers.right);
   }
 
   ball.trail.push({x:ball.x,y:ball.y});
 
-  if (ball.trail.length > 12) {
+  if (ball.trail.length>12) {
     ball.trail.shift();
   }
 
   // Única zona de pérdida: hueco central
-  if (ball.y > 825 && ball.x > 230 && ball.x < 370) {
+  if (ball.y>825 && ball.x>230 && ball.x<370) {
     loseBall();
     return;
   }
 
-  // Protección si sale completamente del tablero
   if (
-    ball.y > H+ball.r ||
-    ball.x < -ball.r ||
-    ball.x > W+ball.r
+    ball.y>H+ball.r ||
+    ball.x<-ball.r ||
+    ball.x>W+ball.r
   ) {
     loseBall();
     return;
@@ -667,13 +711,13 @@ function update() {
 
   const currentSpeed = Math.hypot(ball.vx,ball.vy);
 
-  if (currentSpeed < 0.35) {
+  if (currentSpeed<0.35) {
     stuckFrames++;
   } else {
     stuckFrames = 0;
   }
 
-  if (stuckFrames > 240 && !rescueShown) {
+  if (stuckFrames>240 && !rescueShown) {
     rescueShown = true;
     stuckPrompt.classList.remove("hidden");
   }
@@ -747,7 +791,7 @@ function drawWalls() {
   ctx.lineWidth = 9;
   ctx.stroke();
 
-  // Resplandor de la entrada
+  // Entrada turquesa
   ctx.beginPath();
   ctx.moveTo(520,260);
   ctx.lineTo(520,180);
@@ -758,6 +802,39 @@ function drawWalls() {
   ctx.shadowBlur = 14;
   ctx.stroke();
   ctx.shadowBlur = 0;
+
+  // Curvas inferiores visibles
+  ctx.beginPath();
+  ctx.moveTo(
+    leftBottomCurve.start.x,
+    leftBottomCurve.start.y
+  );
+  ctx.quadraticCurveTo(
+    leftBottomCurve.control.x,
+    leftBottomCurve.control.y,
+    leftBottomCurve.end.x,
+    leftBottomCurve.end.y
+  );
+
+  ctx.strokeStyle = "#d5a95e";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(
+    rightBottomCurve.start.x,
+    rightBottomCurve.start.y
+  );
+  ctx.quadraticCurveTo(
+    rightBottomCurve.control.x,
+    rightBottomCurve.control.y,
+    rightBottomCurve.end.x,
+    rightBottomCurve.end.y
+  );
+
+  ctx.strokeStyle = "#d5a95e";
+  ctx.lineWidth = 9;
+  ctx.stroke();
 }
 
 function drawBumpers() {
@@ -946,7 +1023,7 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-// Estado inicial: mostrar siempre el menú
+// Estado inicial
 playing = false;
 startScreen.classList.remove("hidden");
 gameOverScreen.classList.add("hidden");
