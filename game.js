@@ -325,7 +325,6 @@ function update() {
     ball.vy=Math.abs(ball.vy)*0.8;
   }
 
-  // La pelota solamente se pierde por el hueco central.
   if (ball.y+ball.r>=835) {
     if (ball.x>265 && ball.x<335) {
       endBall();
@@ -630,9 +629,33 @@ function draw() {
   }
 }
 
-function gameLoop() {
-  update();
-  draw();
+let lastTime = 0;
+let accumulator = 0;
+let lastDraw = 0;
+
+const STEP = 1000 / 60;
+const DRAW_INTERVAL = 1000 / 30;
+
+function gameLoop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+
+  let delta = timestamp - lastTime;
+  lastTime = timestamp;
+
+  if (delta > 100) delta = 100;
+
+  accumulator += delta;
+
+  while (accumulator >= STEP) {
+    update();
+    accumulator -= STEP;
+  }
+
+  if (timestamp - lastDraw >= DRAW_INTERVAL) {
+    draw();
+    lastDraw = timestamp;
+  }
+
   requestAnimationFrame(gameLoop);
 }
 
