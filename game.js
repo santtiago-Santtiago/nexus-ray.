@@ -64,8 +64,7 @@ const walls = [
   [{x:45,y:760},{x:85,y:830}],
   [{x:45,y:70},{x:495,y:45}],
 
-  // Entrada derecha: se elimina la pared que bloqueaba
-  // la abertura turquesa.
+  // Entrada derecha
   [{x:495,y:45},{x:520,y:90}],
   [{x:545,y:350},{x:535,y:510}],
   [{x:535,y:510},{x:500,y:680}],
@@ -117,29 +116,31 @@ function makeCurveWalls(p0,p1,p2,steps=18) {
   return segments;
 }
 
-// Curvas inferiores: conducen la bolita hacia las paletas
+// Curvas inferiores: guían la bolita hacia las paletas
 const leftBottomCurve = {
-  start:{x:85,y:830},
-  control:{x:135,y:785},
-  end:{x:205,y:755}
+  start:{x:45,y:650},
+  control:{x:75,y:755},
+  end:{x:190,y:755}
 };
 
 const rightBottomCurve = {
-  start:{x:395,y:755},
-  control:{x:465,y:785},
-  end:{x:515,y:830}
+  start:{x:500,y:680},
+  control:{x:475,y:755},
+  end:{x:410,y:755}
 };
 
 const bottomCollisionWalls = [
   ...makeCurveWalls(
     leftBottomCurve.start,
     leftBottomCurve.control,
-    leftBottomCurve.end
+    leftBottomCurve.end,
+    30
   ),
   ...makeCurveWalls(
     rightBottomCurve.start,
     rightBottomCurve.control,
-    rightBottomCurve.end
+    rightBottomCurve.end,
+    30
   )
 ];
 
@@ -360,17 +361,14 @@ leftButton.addEventListener("pointerdown",e => {
 
 leftButton.addEventListener("pointerup",() => {
   leftPressed = false;
-  flippers.left.contactLock = false;
 });
 
 leftButton.addEventListener("pointerleave",() => {
   leftPressed = false;
-  flippers.left.contactLock = false;
 });
 
 leftButton.addEventListener("pointercancel",() => {
   leftPressed = false;
-  flippers.left.contactLock = false;
 });
 
 rightButton.addEventListener("pointerdown",e => {
@@ -381,24 +379,19 @@ rightButton.addEventListener("pointerdown",e => {
 
 rightButton.addEventListener("pointerup",() => {
   rightPressed = false;
-  flippers.right.contactLock = false;
 });
 
 rightButton.addEventListener("pointerleave",() => {
   rightPressed = false;
-  flippers.right.contactLock = false;
 });
 
 rightButton.addEventListener("pointercancel",() => {
   rightPressed = false;
-  flippers.right.contactLock = false;
 });
 
 window.addEventListener("pointerup",() => {
   leftPressed = false;
   rightPressed = false;
-  flippers.left.contactLock = false;
-  flippers.right.contactLock = false;
 });
 
 window.addEventListener("keydown",e => {
@@ -410,12 +403,10 @@ window.addEventListener("keydown",e => {
 window.addEventListener("keyup",e => {
   if (e.key==="ArrowLeft" || e.key==="a") {
     leftPressed = false;
-    flippers.left.contactLock = false;
   }
 
   if (e.key==="ArrowRight" || e.key==="d") {
     rightPressed = false;
-    flippers.right.contactLock = false;
   }
 });
 
@@ -542,7 +533,6 @@ function updateLaunchLane() {
 
   const t = launchProgress;
 
-  // Se mantiene en el carril vertical y curva al llegar a la entrada
   const curve = Math.max(0,Math.min(1,(t-0.78)/0.22));
   const smoothCurve = curve*curve*(3-2*curve);
 
@@ -552,7 +542,6 @@ function updateLaunchLane() {
   if (launchProgress>=1) {
     ball.inLaunchLane = false;
 
-    // Sale por la abertura turquesa hacia el tablero
     ball.x = 520;
     ball.y = 220;
 
@@ -576,6 +565,7 @@ function getFlipperPoints(flipper) {
 
 function updateFlippers() {
   const leftTarget = leftPressed ? -0.45 : 0.25;
+
   const rightTarget = rightPressed
     ? Math.PI+0.45
     : Math.PI-0.25;
@@ -590,57 +580,83 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 }
 
-// La paleta no puede golpear si no está presionada.
-// Un solo golpe por cada presión, aunque se mantenga apretada.
+// Colisión sólida de las paletas
 function collideFlipper(flipper) {
-  if (!flipper.active) {
+  const p = getFlipperPoints(flipper);
+
+  const dx = p.x2-p.x1;
+  const dy = p.y2-p.y1;
+  const lengthSq = dx*dx+dy*dy;
+
+  if (lengthSq===0) return;
+
+  let t = (
+    (ball.x-p.x1)*dx+
+    (ball.y-p.y1)*dy
+  )/lengthSq;
+
+  t = Math.max(0,Math.min(1,t));
+
+  const closestX = p.x1+t*dx;
+  const closestY = p.y1+t*dy;
+
+  let nx = ball.x-closestX;
+  let ny = ball.y-closestY;
+
+  const distance = Math.hypot(nx,ny);
+  const collisionDistance = ball.r+10;
+
+  if (distance>collisionDistance) {
     flipper.contactLock = false;
     return;
   }
 
-  if (flipper.contactLock) return;
-
-  const p = getFlipperPoints(flipper);
-
-  const distance = distanceToSegment(
-    ball.x,ball.y,p.x1,p.y1,p.x2,p.y2
-  );
-
-  if (distance>=ball.r+9) return;
-
-  const dx = p.x2-p.x1;
-  const dy = p.y2-p.y1;
-  const length = Math.hypot(dx,dy);
-
-  if (length===0) return;
-
-  let nx = -dy/length;
-  let ny = dx/length;
+  if (distance<0.001) {
+    const length = Math.sqrt(lengthSq);
+    nx = -dy/length;
+    ny = dx/length;
+  } else {
+    nx /= distance;
+    ny /= distance;
+  }
 
   if (ny>0) {
     nx = -nx;
     ny = -ny;
   }
 
-  flipper.contactLock = true;
+  // Evita que la bolita atraviese la paleta
+  ball.x = closestX+nx*(collisionDistance+0.5);
+  ball.y = closestY+ny*(collisionDistance+0.5);
 
   const dot = ball.vx*nx+ball.vy*ny;
 
-  if (dot<0) {
-    ball.vx -= 1.5*dot*nx;
-    ball.vy -= 1.5*dot*ny;
+  // Si la paleta está quieta, bloquea la bolita
+  if (!flipper.active) {
+    if (dot<0) {
+      ball.vx -= 1.25*dot*nx;
+      ball.vy -= 1.25*dot*ny;
+    }
+
+    flipper.contactLock = false;
+    return;
   }
 
-  ball.vy -= 13;
+  // Un solo golpe por contacto
+  if (flipper.contactLock) return;
+
+  flipper.contactLock = true;
+
+  ball.vx -= 1.5*dot*nx;
+  ball.vy -= 1.5*dot*ny;
+
+  ball.vy = Math.min(ball.vy,-12);
 
   if (flipper===flippers.left) {
-    ball.vx += 3;
+    ball.vx += 4;
   } else {
-    ball.vx -= 3;
+    ball.vx -= 4;
   }
-
-  ball.x += nx*(ball.r+10-distance);
-  ball.y += ny*(ball.r+10-distance);
 
   updateScore(10);
   soundEffect("flipper");
@@ -652,7 +668,10 @@ function update() {
   updateFlippers();
 
   springCompression *= 0.82;
-  if (springCompression<0.01) springCompression = 0;
+
+  if (springCompression<0.01) {
+    springCompression = 0;
+  }
 
   if (!ball.launched) return;
 
@@ -662,6 +681,7 @@ function update() {
     ball.vy += 0.19;
 
     const speed = Math.hypot(ball.vx,ball.vy);
+
     const steps = Math.max(
       1,
       Math.min(30,Math.ceil(speed/2.5))
@@ -676,6 +696,10 @@ function update() {
           collideWall(wall[0],wall[1]);
         });
       }
+
+      // Revisar paletas en cada paso de movimiento
+      collideFlipper(flippers.left);
+      collideFlipper(flippers.right);
     }
 
     ball.vx *= 0.999;
@@ -683,9 +707,6 @@ function update() {
 
     collideBumpers();
     collideTargets();
-
-    collideFlipper(flippers.left);
-    collideFlipper(flippers.right);
   }
 
   ball.trail.push({x:ball.x,y:ball.y});
@@ -803,12 +824,13 @@ function drawWalls() {
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Curvas inferiores visibles
+  // Curva inferior izquierda
   ctx.beginPath();
   ctx.moveTo(
     leftBottomCurve.start.x,
     leftBottomCurve.start.y
   );
+
   ctx.quadraticCurveTo(
     leftBottomCurve.control.x,
     leftBottomCurve.control.y,
@@ -820,11 +842,13 @@ function drawWalls() {
   ctx.lineWidth = 9;
   ctx.stroke();
 
+  // Curva inferior derecha
   ctx.beginPath();
   ctx.moveTo(
     rightBottomCurve.start.x,
     rightBottomCurve.start.y
   );
+
   ctx.quadraticCurveTo(
     rightBottomCurve.control.x,
     rightBottomCurve.control.y,
