@@ -5,7 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>NEXUS RAY</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
+
   <style>
     #diagnostic {
       position: fixed;
@@ -23,20 +24,27 @@
     }
   </style>
 </head>
+
 <body>
 
   <main class="game-container">
+
     <header class="top-bar">
       <div class="brand">NEXUS <span>RAY</span></div>
+
       <div class="score-panel">
         <small>PUNTUACIÓN</small>
         <strong id="score">0</strong>
         <small>VIDAS: <b id="lives">3</b></small>
       </div>
-      <button id="soundButton" class="sound-button" type="button">🔊</button>
+
+      <button id="soundButton" class="sound-button" type="button">
+        🔊
+      </button>
     </header>
 
     <section class="board-container">
+
       <canvas id="gameCanvas" width="600" height="900"></canvas>
 
       <div id="startScreen" class="overlay">
@@ -53,21 +61,35 @@
           <h1>FIN DEL JUEGO</h1>
           <p>PUNTUACIÓN FINAL</p>
           <strong id="finalScore">0</strong>
-          <button id="restartButton" type="button">VOLVER A JUGAR</button>
+          <button id="restartButton" type="button">
+            VOLVER A JUGAR
+          </button>
         </div>
       </div>
 
       <div id="stuckPrompt" class="stuck-prompt hidden">
         <p>¿La pelota quedó trabada?</p>
-        <button id="rescueButton" type="button">USAR OTRA BOLA</button>
+        <button id="rescueButton" type="button">
+          USAR OTRA BOLA
+        </button>
       </div>
+
     </section>
 
     <footer class="controls">
-      <button id="leftFlipper" class="flipper-button" type="button">◀</button>
-      <button id="launchButton" class="launch-button" type="button">LANZAR</button>
-      <button id="rightFlipper" class="flipper-button" type="button">▶</button>
+      <button id="leftFlipper" class="flipper-button" type="button">
+        ◀
+      </button>
+
+      <button id="launchButton" class="launch-button" type="button">
+        LANZAR
+      </button>
+
+      <button id="rightFlipper" class="flipper-button" type="button">
+        ▶
+      </button>
     </footer>
+
   </main>
 
   <div id="diagnostic"></div>
@@ -75,33 +97,19 @@
   <script>
     window.addEventListener("error", function(event) {
       const box = document.getElementById("diagnostic");
+
       if (!box) return;
+
       box.style.display = "block";
-      box.textContent = "ERROR EN NEXUS RAY: " +
+
+      box.textContent =
+        "ERROR EN NEXUS RAY: " +
         (event.message || "No se pudo ejecutar el código") +
         (event.lineno ? " | Línea: " + event.lineno : "");
     });
   </script>
 
-  <script src="game.js?v=4"></script>
-
-  <script>
-    const startButton = document.getElementById("startButton");
-
-    startButton.addEventListener("click", function(event) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-
-      if (typeof window.startGame === "function") {
-        window.startGame();
-      } else {
-        const box = document.getElementById("diagnostic");
-        box.style.display = "block";
-        box.textContent =
-          "ERROR: el motor no pudo cargar la función startGame(). Revisar game.js.";
-      }
-    }, true);
-  </script>
+  <script src="game.js?v=5"></script>
 
 </body>
 </html>
