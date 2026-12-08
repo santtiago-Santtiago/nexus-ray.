@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Posición inicial del lanzamiento ajustada
+// Resorte reforzado y paletas invertidas
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -68,10 +68,8 @@ let rescueShown = false;
 
 const GRAVITY = 0.19;
 const WALL_BOUNCE = 0.84;
-const MAX_BALL_SPEED = 23;
+const MAX_BALL_SPEED = 40;
 
-// Posición inicial ajustada hacia la punta superior
-// del resorte. Se usa al comenzar, reiniciar y lanzar.
 const LAUNCH_START_X = 553;
 const LAUNCH_START_Y = 660;
 
@@ -93,13 +91,10 @@ const bumpers = [
   { x: 188, y: 208, r: 37, points: 100, inside: false },
   { x: 410, y: 208, r: 37, points: 100, inside: false },
   { x: 295, y: 280, r: 43, points: 150, inside: false },
-
   { x: 214, y: 386, r: 29, points: 100, inside: false },
   { x: 382, y: 386, r: 29, points: 100, inside: false },
-
   { x: 133, y: 449, r: 25, points: 75, inside: false },
   { x: 463, y: 449, r: 25, points: 75, inside: false },
-
   { x: 132, y: 509, r: 14, points: 50, inside: false },
   { x: 463, y: 509, r: 14, points: 50, inside: false }
 ];
@@ -111,15 +106,13 @@ const bumpers = [
 const targets = [
   { x: 92, y: 263, w: 75, h: 37, hit: false },
   { x: 92, y: 305, w: 75, h: 37, hit: false },
-
   { x: 421, y: 263, w: 75, h: 37, hit: false },
   { x: 421, y: 305, w: 75, h: 37, hit: false },
-
   { x: 228, y: 438, w: 144, h: 31, hit: false }
 ];
 
 // ==========================================
-// PAREDES Y RIELES DEL TABLERO
+// PAREDES Y RIELES
 // ==========================================
 
 const walls = [
@@ -186,27 +179,30 @@ const collisionWalls = [...walls, ...launchWalls];
 // PALETAS
 // ==========================================
 
+// Puntos de giro ubicados en los extremos.
+// Las dos paletas quedan enfrentadas hacia el centro.
+
 const flippers = {
   left: {
-    x: 265,
+    x: 175,
     y: 786,
-    length: 130,
+    length: 145,
     thickness: 13,
-    angle: -2.87,
-    restAngle: -2.87,
-    activeAngle: -2.28,
+    angle: -0.22,
+    restAngle: -0.22,
+    activeAngle: -0.82,
     active: false,
     hit: false
   },
 
   right: {
-    x: 335,
+    x: 425,
     y: 786,
-    length: 130,
+    length: 145,
     thickness: 13,
-    angle: -0.27,
-    restAngle: -0.27,
-    activeAngle: -0.86,
+    angle: -2.92,
+    restAngle: -2.92,
+    activeAngle: -2.32,
     active: false,
     hit: false
   }
@@ -234,10 +230,10 @@ function updateFlippers() {
     : flippers.right.restAngle;
 
   flippers.left.angle +=
-    (leftTarget - flippers.left.angle) * 0.42;
+    (leftTarget - flippers.left.angle) * 0.55;
 
   flippers.right.angle +=
-    (rightTarget - flippers.right.angle) * 0.42;
+    (rightTarget - flippers.right.angle) * 0.55;
 
   if (!leftPressed) flippers.left.hit = false;
   if (!rightPressed) flippers.right.hit = false;
@@ -357,14 +353,17 @@ function releaseSpring(e) {
 
 function fireSpring() {
   const power = springCompression;
-  const launchForce = 8 + power * 15;
+
+  // Mucha más fuerza que la versión anterior.
+  const launchForce = 18 + power * 20;
 
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
 
   ball.launched = true;
 
-  ball.vx = -0.4;
+  // Sale hacia arriba y ligeramente hacia el interior.
+  ball.vx = -1.6;
   ball.vy = -launchForce;
 
   ball.trail = [];
@@ -440,7 +439,7 @@ window.addEventListener("keyup", e => {
 });
 
 // ==========================================
-// COLISIÓN CON SEGMENTOS DE PARED
+// COLISIÓN CON PAREDES
 // ==========================================
 
 function collideWall(a, b) {
@@ -574,7 +573,6 @@ function collideTargets() {
 
 // ==========================================
 // COLISIÓN CON PALETAS
-// Solo impulsan cuando se accionan
 // ==========================================
 
 function collideFlipper(f) {
@@ -617,10 +615,11 @@ function collideFlipper(f) {
     ball.vy -= 1.8 * dot * ny;
   }
 
+  // Impulso más fuerte al accionar la paleta.
   const side = f === flippers.left ? 1 : -1;
 
-  ball.vx += side * 4.2;
-  ball.vy = Math.min(ball.vy, -12);
+  ball.vx += side * 6;
+  ball.vy = Math.min(ball.vy, -16);
 
   f.hit = true;
 
@@ -640,7 +639,7 @@ function update() {
   if (launchPressed && !ball.launched) {
     springCompression = Math.min(
       1,
-      springCompression + 0.018
+      springCompression + 0.035
     );
   }
 
@@ -657,7 +656,7 @@ function update() {
 
   const steps = Math.max(
     1,
-    Math.min(24, Math.ceil(speed / 1.5))
+    Math.min(30, Math.ceil(speed / 1.5))
   );
 
   for (let i = 0; i < steps; i++) {
