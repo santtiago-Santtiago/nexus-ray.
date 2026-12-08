@@ -30,6 +30,9 @@ let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
 
+// Progreso independiente del carril de lanzamiento
+let launchProgress = 0;
+
 const ball = {
   x: 570,
   y: 770,
@@ -100,7 +103,6 @@ const extraCollisionWalls = [
   [{x:550,y:105},{x:490,y:85}]
 ];
 
-// Todas las paredes que participan en las colisiones
 const collisionWalls = walls.concat(extraCollisionWalls);
 
 const flippers = {
@@ -109,14 +111,16 @@ const flippers = {
     y:770,
     length:80,
     angle:0.25,
-    active:false
+    active:false,
+    contactLock:false
   },
   right: {
     x:395,
     y:770,
     length:80,
     angle:Math.PI-0.25,
-    active:false
+    active:false,
+    contactLock:false
   }
 };
 
@@ -205,9 +209,16 @@ function resetBall() {
   ball.inLaunchLane = false;
   ball.trail = [];
 
+  launchProgress = 0;
   springCompression = 0;
   stuckFrames = 0;
   rescueShown = false;
+
+  flippers.left.contactLock = false;
+  flippers.right.contactLock = false;
+
+  leftPressed = false;
+  rightPressed = false;
 
   stuckPrompt.classList.add("hidden");
 }
@@ -263,7 +274,10 @@ function launchBall() {
   ball.inLaunchLane = true;
 
   ball.vx = 0;
-  ball.vy = -24;
+  ball.vy = 0;
+
+  launchProgress = 0;
+  ball.trail = [];
 
   springCompression = 1;
 
@@ -297,20 +311,50 @@ const rightButton = document.getElementById("rightFlipper");
 leftButton.addEventListener("pointerdown",e => {
   e.preventDefault();
   leftPressed = true;
+
+  if (leftButton.setPointerCapture) {
+    leftButton.setPointerCapture(e.pointerId);
+  }
 });
 
-leftButton.addEventListener("pointerup",() => leftPressed = false);
-leftButton.addEventListener("pointerleave",() => leftPressed = false);
-leftButton.addEventListener("pointercancel",() => leftPressed = false);
+leftButton.addEventListener("pointerup",() => {
+  leftPressed = false;
+});
+
+leftButton.addEventListener("pointerleave",() => {
+  leftPressed = false;
+});
+
+leftButton.addEventListener("pointercancel",() => {
+  leftPressed = false;
+});
 
 rightButton.addEventListener("pointerdown",e => {
   e.preventDefault();
   rightPressed = true;
+
+  if (rightButton.setPointerCapture) {
+    rightButton.setPointerCapture(e.pointerId);
+  }
 });
 
-rightButton.addEventListener("pointerup",() => rightPressed = false);
-rightButton.addEventListener("pointerleave",() => rightPressed = false);
-rightButton.addEventListener("pointercancel",() => rightPressed = false);
+rightButton.addEventListener("pointerup",() => {
+  rightPressed = false;
+});
+
+rightButton.addEventListener("pointerleave",() => {
+  rightPressed = false;
+});
+
+rightButton.addEventListener("pointercancel",() => {
+  rightPressed = false;
+});
+
+// Evita que los controles queden activos al soltar fuera
+window.addEventListener("pointerup",() => {
+  leftPressed = false;
+  rightPressed = false;
+});
 
 window.addEventListener("keydown",e => {
   if (e.key === "ArrowLeft" || e.key === "a") leftPressed = true;
@@ -327,6 +371,10 @@ function distanceToSegment(px,py,ax,ay,bx,by) {
   const dx = bx-ax;
   const dy = by-ay;
   const lengthSq = dx*dx+dy*dy;
+
+  if (lengthSq === 0) {
+    return Math.hypot(px-ax,py-ay);
+  }
 
   let t = ((px-ax)*dx+(py-ay)*dy)/lengthSq;
   t = Math.max(0,Math.min(1,t));
@@ -432,26 +480,30 @@ function collideTargets() {
   });
 }
 
-// Carril de lanzamiento
+// Carril de lanzamiento guiado
 function updateLaunchLane() {
-  const progress = Math.max(
-    0,
-    Math.min(1,(770-ball.y)/590)
-  );
+  // Avanza por una trayectoria controlada
+  launchProgress += 0.025;
 
-  const targetX = 570-progress*100;
+  if (launchProgress > 1) {
+    launchProgress = 1;
+  }
 
-  ball.x += (targetX-ball.x)*0.20;
-  ball.vy = -24;
+  const t = launchProgress;
 
-  if (ball.y <= 180) {
+  // Curva suave: mantiene la bolita dentro del carril
+  ball.x = 570 - 25*t*t;
+  ball.y = 770 - 590*t;
+
+  if (launchProgress >= 1) {
     ball.inLaunchLane = false;
 
-    ball.x = 475;
+    // Entrada a la pista principal
+    ball.x = 545;
     ball.y = 180;
 
-    ball.vx = -10;
-    ball.vy = 3;
+    ball.vx = -8;
+    ball.vy = 3.5;
 
     ball.trail = [];
 
@@ -484,9 +536,13 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 }
 
-// La paleta solo golpea cuando está presionada
+// La paleta golpea únicamente con una presión del jugador.
+// Un solo golpe por contacto: no repite el impulso cada fotograma.
 function collideFlipper(flipper) {
-  if (!flipper.active) return;
+  if (!flipper.active) {
+    flipper.contactLock = false;
+    return;
+  }
 
   const p = getFlipperPoints(flipper);
 
@@ -494,30 +550,51 @@ function collideFlipper(flipper) {
     ball.x,ball.y,p.x1,p.y1,p.x2,p.y2
   );
 
-  if (distance < ball.r+9) {
-    const dx = p.x2-p.x1;
-    const dy = p.y2-p.y1;
-    const length = Math.hypot(dx,dy);
-
-    const nx = -dy/length;
-    const ny = dx/length;
-
-    const dot = ball.vx*nx+ball.vy*ny;
-
-    if (dot < 0) {
-      ball.vx -= 1.5*dot*nx;
-      ball.vy -= 1.5*dot*ny;
-    }
-
-    ball.vy -= 15;
-    ball.vx += flipper === flippers.left ? 3 : -3;
-
-    ball.x += nx*(ball.r+10-distance);
-    ball.y += ny*(ball.r+10-distance);
-
-    updateScore(10);
-    soundEffect("flipper");
+  if (distance >= ball.r+9) {
+    flipper.contactLock = false;
+    return;
   }
+
+  if (flipper.contactLock) return;
+
+  flipper.contactLock = true;
+
+  const dx = p.x2-p.x1;
+  const dy = p.y2-p.y1;
+  const length = Math.hypot(dx,dy);
+
+  if (length === 0) return;
+
+  let nx = -dy/length;
+  let ny = dx/length;
+
+  // Orienta el impulso hacia arriba
+  if (ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+
+  const dot = ball.vx*nx+ball.vy*ny;
+
+  if (dot < 0) {
+    ball.vx -= 1.5*dot*nx;
+    ball.vy -= 1.5*dot*ny;
+  }
+
+  // Impulso manual de la paleta
+  ball.vy -= 13;
+
+  if (flipper === flippers.left) {
+    ball.vx += 3;
+  } else {
+    ball.vx -= 3;
+  }
+
+  ball.x += nx*(ball.r+10-distance);
+  ball.y += ny*(ball.r+10-distance);
+
+  updateScore(10);
+  soundEffect("flipper");
 }
 
 function update() {
@@ -531,7 +608,8 @@ function update() {
   if (!ball.launched) return;
 
   if (ball.inLaunchLane) {
-    ball.y += ball.vy;
+    // Durante el lanzamiento la trayectoria es guiada.
+    // No se aplican otras colisiones que puedan expulsarla.
     updateLaunchLane();
   } else {
     ball.vy += 0.19;
@@ -539,11 +617,10 @@ function update() {
     const speed = Math.hypot(ball.vx,ball.vy);
     const steps = Math.max(
       1,
-      Math.min(12,Math.ceil(speed/4))
+      Math.min(30,Math.ceil(speed/2.5))
     );
 
-    // Movimiento dividido en pequeños pasos
-    // para reducir el paso a través de paredes.
+    // Movimiento dividido en pasos pequeños
     for (let i=0;i<steps;i++) {
       ball.x += ball.vx/steps;
       ball.y += ball.vy/steps;
@@ -560,6 +637,8 @@ function update() {
 
     collideBumpers();
     collideTargets();
+
+    // Solo se comprueba el golpe si el jugador presiona
     collideFlipper(flippers.left);
     collideFlipper(flippers.right);
   }
