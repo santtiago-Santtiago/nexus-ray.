@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Zona celeste del carril sin colisiones
+// Pista celeste, relanzamiento y paletas alineadas
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -76,10 +76,15 @@ const LAUNCH_START_Y = 660;
 const LAUNCH_LANE_TOP = 185;
 const LAUNCH_LANE_BOTTOM = 810;
 
-// Zona celeste sin colisiones
-const CYAN_ZONE_LEFT = 510;
-const CYAN_ZONE_TOP = 80;
-const CYAN_ZONE_BOTTOM = 245;
+// Zona celeste superior sin colisiones.
+// Se comprueba el punto de contacto con la pared,
+// no solamente la posición de la bolita.
+const CYAN_ZONE = {
+  left: 475,
+  right: 535,
+  top: 75,
+  bottom: 255
+};
 
 const ball = {
   x: LAUNCH_START_X,
@@ -184,14 +189,14 @@ const launchWalls = [
 const collisionWalls = [...walls, ...launchWalls];
 
 // ==========================================
-// PALETAS
+// PALETAS ALINEADAS
 // ==========================================
 
 const flippers = {
   left: {
     x: 175,
     y: 786,
-    length: 145,
+    length: 120,
     thickness: 13,
     angle: -0.22,
     restAngle: -0.22,
@@ -203,7 +208,7 @@ const flippers = {
   right: {
     x: 425,
     y: 786,
-    length: 145,
+    length: 120,
     thickness: 13,
     angle: -2.92,
     restAngle: -2.92,
@@ -444,17 +449,6 @@ window.addEventListener("keyup", e => {
 // ==========================================
 
 function collideWall(a, b) {
-
-  // La zona celeste superior del carril
-  // permanece visible, pero no tiene físicas.
-  if (
-    ball.x >= CYAN_ZONE_LEFT &&
-    ball.y >= CYAN_ZONE_TOP &&
-    ball.y <= CYAN_ZONE_BOTTOM
-  ) {
-    return;
-  }
-
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
@@ -470,6 +464,17 @@ function collideWall(a, b) {
 
   const closestX = a.x + t * dx;
   const closestY = a.y + t * dy;
+
+  // La zona celeste no genera rebotes.
+  // Se anula solamente el contacto localizado en esa zona.
+  if (
+    closestX >= CYAN_ZONE.left &&
+    closestX <= CYAN_ZONE.right &&
+    closestY >= CYAN_ZONE.top &&
+    closestY <= CYAN_ZONE.bottom
+  ) {
+    return;
+  }
 
   let nx = ball.x - closestX;
   let ny = ball.y - closestY;
@@ -639,17 +644,66 @@ function collideFlipper(f) {
 }
 
 // ==========================================
-// MANTENER LA BOLITA CENTRADA EN EL CARRIL
+// RECUPERAR BOLITA EN EL CARRIL DEL RESORTE
 // ==========================================
 
+function returnBallToSpring() {
+  ball.x = LAUNCH_START_X;
+  ball.y = LAUNCH_START_Y;
+
+  ball.vx = 0;
+  ball.vy = 0;
+
+  ball.launched = false;
+  ball.trail = [];
+
+  springCompression = 0;
+  launchPressed = false;
+
+  stuckFrames = 0;
+  rescueShown = false;
+
+  stuckPrompt.classList.add("hidden");
+}
+
+// Devuelve true cuando la bolita fue recuperada.
 function keepBallInLaunchLane() {
+  // Si todavía no fue lanzada, queda asegurada
+  // en el centro del resorte.
+  if (!ball.launched) {
+    ball.x = LAUNCH_START_X;
+    ball.y = LAUNCH_START_Y;
+    ball.vx = 0;
+    ball.vy = 0;
+    return false;
+  }
+
+  // Cuando vuelve hacia abajo por el sector derecho,
+  // se recupera sin perder una vida.
+  const insideReturnArea =
+    ball.x >= 480 &&
+    ball.x <= 600 &&
+    ball.y > LAUNCH_LANE_TOP &&
+    ball.y < LAUNCH_LANE_BOTTOM;
+
+  if (insideReturnArea && ball.vy > 0) {
+    returnBallToSpring();
+    return true;
+  }
+
+  // Mientras sube por el carril de lanzamiento,
+  // permanece centrada entre los rieles.
   if (
     ball.y > LAUNCH_LANE_TOP &&
-    ball.y < LAUNCH_LANE_BOTTOM
+    ball.y < LAUNCH_LANE_BOTTOM &&
+    ball.x >= 500 &&
+    ball.x <= 600
   ) {
     ball.x = LAUNCH_START_X;
     ball.vx = 0;
   }
+
+  return false;
 }
 
 // ==========================================
@@ -668,7 +722,15 @@ function update() {
     );
   }
 
-  if (!ball.launched) return;
+  // La bolita no puede moverse ni escaparse
+  // mientras espera el lanzamiento.
+  if (!ball.launched) {
+    ball.x = LAUNCH_START_X;
+    ball.y = LAUNCH_START_Y;
+    ball.vx = 0;
+    ball.vy = 0;
+    return;
+  }
 
   ball.vy += GRAVITY;
 
@@ -694,7 +756,11 @@ function update() {
       });
     }
 
-    keepBallInLaunchLane();
+    // Si volvió al carril, se detiene la física
+    // y queda lista para volver a lanzarse.
+    if (keepBallInLaunchLane()) {
+      return;
+    }
 
     collideBumpers();
     collideTargets();
