@@ -22,10 +22,17 @@ let targetCooldown = new Map();
 let bonusCooldown = new Map();
 
 const backgroundImage = new Image();
-backgroundImage.src = "fondo-casino.png";
+backgroundImage.src = "./fondo-casino.png";
+
 let backgroundLoaded = false;
 
-backgroundImage.onload = () => backgroundLoaded = true;
+backgroundImage.onload = () => {
+  backgroundLoaded = true;
+};
+
+backgroundImage.onerror = () => {
+  backgroundLoaded = false;
+};
 
 const bumpers = [
   {x:180,y:190,r:34,color:"#ffd447",points:100,icon:"7"},
@@ -52,7 +59,6 @@ const obstacles = [
   {x:320,y:600,w:75,a:-0.5}
 ];
 
-// Bonus con diferentes formas y dibujos
 const bonuses = [
   {x:285,y:125,r:19,type:"diamond",color:"#48e9ff",icon:"♦",points:500},
   {x:115,y:235,r:19,type:"star",color:"#ffe04b",icon:"★",points:300},
@@ -113,6 +119,8 @@ function resetGame() {
   bumperCooldown.clear();
   targetCooldown.clear();
   bonusCooldown.clear();
+
+  bonuses.forEach(b => b.expand = 0);
 
   playing = false;
   ball = {x:520,y:790,vx:0,vy:0,r:11};
@@ -183,7 +191,7 @@ function bounceFromCircle(obj,key) {
   bumperCooldown.set(key,12);
 }
 
-function segmentCollision(x1,y1,x2,y2) {
+function segmentCollision(x1,y1,x2,y2,flipper=false) {
   const dx = x2-x1;
   const dy = y2-y1;
   const len = dx*dx+dy*dy;
@@ -198,18 +206,23 @@ function segmentCollision(x1,y1,x2,y2) {
   const ay = ball.y-py;
   const d = Math.hypot(ax,ay);
 
-  if(d<ball.r+8 && d>0) {
+  if(d<ball.r+9 && d>0) {
     const nx = ax/d;
     const ny = ay/d;
 
-    ball.x = px+nx*(ball.r+9);
-    ball.y = py+ny*(ball.r+9);
+    ball.x = px+nx*(ball.r+10);
+    ball.y = py+ny*(ball.r+10);
 
     const speed = ball.vx*nx+ball.vy*ny;
 
     if(speed<0) {
       ball.vx -= 2*speed*nx;
       ball.vy -= 2*speed*ny;
+    }
+
+    if(flipper) {
+      ball.vy = Math.min(ball.vy,-7);
+      ball.vx += nx*2;
     }
   }
 }
@@ -254,7 +267,6 @@ function hitBonus(b,i) {
   updateScore(b.points);
   burst(b.x,b.y,b.color);
 
-  // Expansión visible del bonus al recibir el golpe
   b.expand = 1;
   bonusCooldown.set(i,25);
 }
@@ -270,7 +282,9 @@ function update(dt) {
   }
 
   bonuses.forEach(b => {
-    if(b.expand>0) b.expand = Math.max(0,b.expand-0.045*step);
+    if(b.expand>0) {
+      b.expand = Math.max(0,b.expand-0.045*step);
+    }
   });
 
   if(!playing) {
@@ -285,7 +299,7 @@ function update(dt) {
   ball.vx *= 0.999;
   ball.vy *= 0.999;
 
-  // Entrada desde el carril de lanzamiento
+  // Carril de lanzamiento
   if(ball.y<165 && ball.x>480) {
     ball.x=450;
     ball.y=170;
@@ -293,6 +307,7 @@ function update(dt) {
     ball.vy=5;
   }
 
+  // Pared izquierda y derecha
   if(ball.x<48+ball.r) {
     ball.x=48+ball.r;
     ball.vx=Math.abs(ball.vx)*0.85;
@@ -324,37 +339,50 @@ function update(dt) {
     );
   });
 
+  // Paletas
   leftAngle = leftPressed ? -0.55 : 0.35;
   rightAngle = rightPressed ? Math.PI+0.55 : Math.PI-0.35;
 
   segmentCollision(
     220,790,
     220+Math.cos(leftAngle)*115,
-    790+Math.sin(leftAngle)*115
+    790+Math.sin(leftAngle)*115,
+    true
   );
 
   segmentCollision(
     380,790,
     380+Math.cos(rightAngle)*115,
-    790+Math.sin(rightAngle)*115
+    790+Math.sin(rightAngle)*115,
+    true
   );
 
-  // Solo se pierde por el hueco central
-  if(ball.y>865) {
+  // Paredes inferiores a los costados de las paletas.
+  // La única abertura está entre x=265 y x=335.
+  const bottomY = 855;
+
+  if(ball.y+ball.r>=bottomY) {
     if(ball.x>265 && ball.x<335) {
       playing=false;
+
       document.getElementById("gameOver").hidden=false;
       document.getElementById("finalScore").textContent =
         "PUNTUACIÓN: "+score;
     } else {
-      ball.y=865;
-      ball.vy=-Math.abs(ball.vy)*0.7;
+      ball.y=bottomY-ball.r;
+      ball.vy=-Math.abs(ball.vy)*0.75;
     }
   }
 
-  if(ball.x<35 || ball.x>565) {
-    ball.x=Math.max(35,Math.min(565,ball.x));
-    ball.vx*=-0.7;
+  // Límites de seguridad
+  if(ball.x<35) {
+    ball.x=35;
+    ball.vx=Math.abs(ball.vx)*0.7;
+  }
+
+  if(ball.x>565) {
+    ball.x=565;
+    ball.vx=-Math.abs(ball.vx)*0.7;
   }
 
   updateEffects(step);
@@ -389,17 +417,13 @@ function drawBackground() {
     ctx.fillStyle=g;
     ctx.fillRect(0,0,W,H);
 
-    ctx.strokeStyle="#eac65a";
-    ctx.lineWidth=12;
-    ctx.strokeRect(25,25,550,850);
-
     ctx.fillStyle="#ffe17b";
     ctx.font="bold 30px Arial";
     ctx.textAlign="center";
     ctx.fillText("NEXUS RAY",300,85);
   }
 
-  // Marco luminoso
+  // Marco de la máquina
   ctx.save();
   ctx.strokeStyle="#ffd45c";
   ctx.lineWidth=5;
@@ -407,6 +431,10 @@ function drawBackground() {
   ctx.shadowBlur=12;
   ctx.strokeRect(30,30,540,840);
   ctx.restore();
+
+  // Superficie oscura translúcida para destacar el juego
+  ctx.fillStyle="rgba(12,8,27,0.17)";
+  ctx.fillRect(48,110,504,740);
 }
 
 function drawBumpers() {
@@ -483,6 +511,7 @@ function drawBonusShape(b) {
       const rad=i%2===0?r:r*0.45;
       const x=Math.cos(a)*rad;
       const y=Math.sin(a)*rad;
+
       if(i===0) ctx.moveTo(x,y);
       else ctx.lineTo(x,y);
     }
@@ -494,6 +523,7 @@ function drawBonusShape(b) {
       const a=i*Math.PI/3;
       const x=Math.cos(a)*r;
       const y=Math.sin(a)*r;
+
       if(i===0) ctx.moveTo(x,y);
       else ctx.lineTo(x,y);
     }
@@ -607,12 +637,12 @@ function drawEffects() {
 function draw() {
   drawBackground();
 
-  // Paredes interiores
+  // Paredes laterales
   ctx.save();
   ctx.strokeStyle="#fff0b0";
-  ctx.lineWidth=5;
+  ctx.lineWidth=6;
   ctx.shadowColor="#ffcf56";
-  ctx.shadowBlur=8;
+  ctx.shadowBlur=9;
 
   ctx.beginPath();
   ctx.moveTo(65,115);
@@ -622,6 +652,14 @@ function draw() {
   ctx.moveTo(535,115);
   ctx.lineTo(535,735);
   ctx.quadraticCurveTo(535,820,445,840);
+
+  // Bordes inferiores: dejan solo el hueco central
+  ctx.moveTo(155,840);
+  ctx.lineTo(265,855);
+
+  ctx.moveTo(335,855);
+  ctx.lineTo(445,840);
+
   ctx.stroke();
 
   // Carril de lanzamiento
@@ -646,6 +684,7 @@ function draw() {
   drawFlipper(380,790,rightAngle);
 
   ctx.fillStyle="#f7d65b";
+
   [220,380].forEach(x => {
     ctx.beginPath();
     ctx.arc(x,790,13,0,Math.PI*2);
