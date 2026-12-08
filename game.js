@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Carril de lanzamiento reforzado
+// Paredes de salida corregidas
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -78,17 +78,8 @@ const LAUNCH_START_Y = 660;
 const LAUNCH_LANE_TOP = 185;
 const LAUNCH_LANE_BOTTOM = 810;
 
-// Límites seguros para el centro de la pelota.
-// Evitan que atraviese los laterales del carril.
 const LAUNCH_LEFT_LIMIT = 540;
 const LAUNCH_RIGHT_LIMIT = 566;
-
-const CYAN_ZONE = {
-  left: 475,
-  right: 535,
-  top: 75,
-  bottom: 255
-};
 
 const ball = {
   x: LAUNCH_START_X,
@@ -471,15 +462,9 @@ function collideWall(a, b) {
   const closestX = a.x + t * dx;
   const closestY = a.y + t * dy;
 
-  // Zona libre para el paso hacia la pista.
-  if (
-    closestX >= CYAN_ZONE.left &&
-    closestX <= CYAN_ZONE.right &&
-    closestY >= CYAN_ZONE.top &&
-    closestY <= CYAN_ZONE.bottom
-  ) {
-    return;
-  }
+  // IMPORTANTE:
+  // Ya no se desactivan las colisiones en la zona celeste.
+  // Todas las paredes mantienen su protección física.
 
   let nx = ball.x - closestX;
   let ny = ball.y - closestY;
@@ -516,8 +501,6 @@ function collideWall(a, b) {
 function enforceLaunchLaneWalls() {
   if (!ball.launched || launchExitStarted) return;
 
-  // Mientras la pelota está dentro del carril,
-  // no permitimos que atraviese ninguno de sus lados.
   if (
     ball.y > 180 &&
     ball.y < LAUNCH_LANE_BOTTOM + 20
@@ -712,8 +695,6 @@ function keepBallInLaunchLane() {
     return false;
   }
 
-  // Si vuelve hacia abajo antes de salir,
-  // regresa al resorte.
   if (!launchExitStarted) {
     const insideReturnLane =
       ball.x >= 526 &&
@@ -727,7 +708,8 @@ function keepBallInLaunchLane() {
     }
   }
 
-  // Salida controlada hacia la zona azul.
+  // Salida controlada hacia la izquierda,
+  // sin atravesar la pared que separa la pista.
   if (
     !launchExitStarted &&
     ball.vy < 0 &&
@@ -735,10 +717,10 @@ function keepBallInLaunchLane() {
     ball.x >= 526 &&
     ball.x <= 580
   ) {
-    ball.x = 514;
+    ball.x = 506;
     ball.y = 170;
 
-    ball.vx = -8;
+    ball.vx = -5;
     ball.vy = -2;
 
     ball.trail = [];
@@ -791,7 +773,6 @@ function update() {
     ball.x += ball.vx / steps;
     ball.y += ball.vy / steps;
 
-    // Primero se refuerzan los límites del carril.
     enforceLaunchLaneWalls();
 
     for (let pass = 0; pass < 2; pass++) {
