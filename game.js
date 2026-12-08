@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Físicas ajustadas a la imagen del tablero
+// Posición inicial del lanzamiento corregida
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -70,9 +70,13 @@ const GRAVITY = 0.19;
 const WALL_BOUNCE = 0.84;
 const MAX_BALL_SPEED = 23;
 
+// Posición inicial dentro del carril de lanzamiento
+const LAUNCH_START_X = 553;
+const LAUNCH_START_Y = 735;
+
 const ball = {
-  x: 554,
-  y: 790,
+  x: LAUNCH_START_X,
+  y: LAUNCH_START_Y,
   vx: 0,
   vy: 0,
   r: 10,
@@ -82,7 +86,6 @@ const ball = {
 
 // ==========================================
 // OBSTÁCULOS CIRCULARES
-// Coordenadas tomadas de la imagen
 // ==========================================
 
 const bumpers = [
@@ -105,8 +108,8 @@ const bumpers = [
 // ==========================================
 
 const targets = [
-  { x: 92,  y: 263, w: 75, h: 37, hit: false },
-  { x: 92,  y: 305, w: 75, h: 37, hit: false },
+  { x: 92, y: 263, w: 75, h: 37, hit: false },
+  { x: 92, y: 305, w: 75, h: 37, hit: false },
 
   { x: 421, y: 263, w: 75, h: 37, hit: false },
   { x: 421, y: 305, w: 75, h: 37, hit: false },
@@ -119,54 +122,45 @@ const targets = [
 // ==========================================
 
 const walls = [
-  // Borde exterior izquierdo
   [{ x: 54, y: 75 }, { x: 45, y: 160 }],
   [{ x: 45, y: 160 }, { x: 45, y: 570 }],
   [{ x: 45, y: 570 }, { x: 48, y: 680 }],
   [{ x: 48, y: 680 }, { x: 72, y: 745 }],
 
-  // Borde exterior derecho del tablero principal
   [{ x: 495, y: 70 }, { x: 520, y: 125 }],
   [{ x: 520, y: 125 }, { x: 520, y: 470 }],
   [{ x: 520, y: 470 }, { x: 510, y: 570 }],
   [{ x: 510, y: 570 }, { x: 490, y: 680 }],
   [{ x: 490, y: 680 }, { x: 465, y: 745 }],
 
-  // Riel superior izquierdo
   [{ x: 60, y: 105 }, { x: 120, y: 70 }],
   [{ x: 120, y: 70 }, { x: 210, y: 80 }],
   [{ x: 210, y: 80 }, { x: 240, y: 120 }],
 
-  // Riel superior derecho
   [{ x: 360, y: 120 }, { x: 390, y: 80 }],
   [{ x: 390, y: 80 }, { x: 475, y: 70 }],
   [{ x: 475, y: 70 }, { x: 510, y: 105 }],
 
-  // Laterales interiores superiores
   [{ x: 80, y: 145 }, { x: 150, y: 120 }],
   [{ x: 150, y: 120 }, { x: 215, y: 145 }],
   [{ x: 385, y: 145 }, { x: 450, y: 120 }],
   [{ x: 450, y: 120 }, { x: 510, y: 150 }],
 
-  // Rampas laterales medias
   [{ x: 52, y: 325 }, { x: 110, y: 390 }],
   [{ x: 110, y: 390 }, { x: 135, y: 420 }],
   [{ x: 548, y: 325 }, { x: 490, y: 390 }],
   [{ x: 490, y: 390 }, { x: 465, y: 420 }],
 
-  // Guías triangulares inferiores izquierdas
   [{ x: 85, y: 530 }, { x: 85, y: 645 }],
   [{ x: 85, y: 645 }, { x: 165, y: 680 }],
   [{ x: 165, y: 680 }, { x: 145, y: 620 }],
   [{ x: 145, y: 620 }, { x: 85, y: 530 }],
 
-  // Guías triangulares inferiores derechas
   [{ x: 515, y: 530 }, { x: 515, y: 645 }],
   [{ x: 515, y: 645 }, { x: 435, y: 680 }],
   [{ x: 435, y: 680 }, { x: 455, y: 620 }],
   [{ x: 455, y: 620 }, { x: 515, y: 530 }],
 
-  // Laterales inferiores
   [{ x: 48, y: 680 }, { x: 95, y: 735 }],
   [{ x: 95, y: 735 }, { x: 160, y: 760 }],
   [{ x: 552, y: 680 }, { x: 505, y: 735 }],
@@ -189,7 +183,6 @@ const collisionWalls = [...walls, ...launchWalls];
 
 // ==========================================
 // PALETAS
-// Forma alargada y dorada
 // ==========================================
 
 const flippers = {
@@ -364,6 +357,11 @@ function releaseSpring(e) {
 function fireSpring() {
   const power = springCompression;
   const launchForce = 8 + power * 15;
+
+  // Asegura que la bolita esté en la posición correcta
+  // antes de recibir el impulso del resorte.
+  ball.x = LAUNCH_START_X;
+  ball.y = LAUNCH_START_Y;
 
   ball.launched = true;
 
@@ -620,7 +618,6 @@ function collideFlipper(f) {
     ball.vy -= 1.8 * dot * ny;
   }
 
-  // Impulso de la paleta accionada
   const side = f === flippers.left ? 1 : -1;
 
   ball.vx += side * 4.2;
@@ -690,7 +687,6 @@ function update() {
     ball.trail.shift();
   }
 
-  // Zona de pérdida inferior
   if (ball.y > 835 && ball.x > 220 && ball.x < 380) {
     loseBall();
     return;
@@ -790,7 +786,6 @@ function drawFlipper(f) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Brillo interior
   ctx.beginPath();
   ctx.moveTo(
     p.x1 + nx * 4,
@@ -805,7 +800,6 @@ function drawFlipper(f) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Eje de giro
   ctx.beginPath();
   ctx.arc(f.x, f.y, 7, 0, Math.PI * 2);
   ctx.fillStyle = "#e5a832";
@@ -884,7 +878,6 @@ function draw() {
 
   drawBackground();
 
-  // Las paletas y la pelota se dibujan sobre el tablero
   drawFlipper(flippers.left);
   drawFlipper(flippers.right);
   drawBall();
@@ -895,8 +888,11 @@ function draw() {
 // ==========================================
 
 function resetBall() {
-  ball.x = 554;
-  ball.y = 790;
+  // La bolita reaparece siempre en el mismo punto
+  // corregido del carril de lanzamiento.
+  ball.x = LAUNCH_START_X;
+  ball.y = LAUNCH_START_Y;
+
   ball.vx = 0;
   ball.vy = 0;
   ball.r = 10;
