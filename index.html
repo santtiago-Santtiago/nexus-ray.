@@ -5,9 +5,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>NEXUS RAY</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
+  <style>
+    #diagnostic {
+      position: fixed;
+      z-index: 9999;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #4b1520;
+      color: white;
+      font: 13px Arial, sans-serif;
+      display: none;
+      overflow-wrap: anywhere;
+    }
+  </style>
 </head>
 <body>
+
   <main class="game-container">
     <header class="top-bar">
       <div class="brand">NEXUS <span>RAY</span></div>
@@ -16,7 +33,7 @@
         <strong id="score">0</strong>
         <small>VIDAS: <b id="lives">3</b></small>
       </div>
-      <button id="soundButton" class="sound-button">🔊</button>
+      <button id="soundButton" class="sound-button" type="button">🔊</button>
     </header>
 
     <section class="board-container">
@@ -53,6 +70,38 @@
     </footer>
   </main>
 
-  <script src="game.js?v=3"></script>
+  <div id="diagnostic"></div>
+
+  <script>
+    window.addEventListener("error", function(event) {
+      const box = document.getElementById("diagnostic");
+      if (!box) return;
+      box.style.display = "block";
+      box.textContent = "ERROR EN NEXUS RAY: " +
+        (event.message || "No se pudo ejecutar el código") +
+        (event.lineno ? " | Línea: " + event.lineno : "");
+    });
+  </script>
+
+  <script src="game.js?v=4"></script>
+
+  <script>
+    const startButton = document.getElementById("startButton");
+
+    startButton.addEventListener("click", function(event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      if (typeof window.startGame === "function") {
+        window.startGame();
+      } else {
+        const box = document.getElementById("diagnostic");
+        box.style.display = "block";
+        box.textContent =
+          "ERROR: el motor no pudo cargar la función startGame(). Revisar game.js.";
+      }
+    }, true);
+  </script>
+
 </body>
 </html>
