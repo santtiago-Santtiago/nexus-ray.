@@ -629,7 +629,8 @@ function draw() {
   }
 }
 
-let lastTime = 0;
+/* Bucle optimizado y corregido */
+let lastTime = null;
 let accumulator = 0;
 let lastDraw = 0;
 
@@ -637,12 +638,16 @@ const STEP = 1000 / 60;
 const DRAW_INTERVAL = 1000 / 30;
 
 function gameLoop(timestamp) {
-  if (!lastTime) lastTime = timestamp;
+  if (lastTime === null) {
+    lastTime = timestamp;
+    lastDraw = timestamp;
+  }
 
   let delta = timestamp - lastTime;
   lastTime = timestamp;
 
   if (delta > 100) delta = 100;
+  if (delta < 0) delta = 0;
 
   accumulator += delta;
 
@@ -659,60 +664,67 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-function bindHold(id,setter) {
-  const el=document.getElementById(id);
+/* Controles táctiles */
+function bindHold(id, setter) {
+  const el = document.getElementById(id);
   if (!el) return;
 
-  el.addEventListener("pointerdown",e => {
+  el.addEventListener("pointerdown", e => {
     e.preventDefault();
     setter(true);
+
     if (el.setPointerCapture) {
       el.setPointerCapture(e.pointerId);
     }
   });
 
-  const release=e => {
+  const release = e => {
     e.preventDefault();
     setter(false);
   };
 
-  el.addEventListener("pointerup",release);
-  el.addEventListener("pointercancel",release);
-  el.addEventListener("lostpointercapture",() => setter(false));
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
+  el.addEventListener("lostpointercapture", () => setter(false));
 }
 
-bindHold("leftFlipper",v => leftPressed=v);
-bindHold("rightFlipper",v => rightPressed=v);
+bindHold("leftFlipper", v => leftPressed = v);
+bindHold("rightFlipper", v => rightPressed = v);
 
-const launchButton=document.getElementById("launchButton");
+const launchButton = document.getElementById("launchButton");
 
 if (launchButton) {
-  launchButton.addEventListener("pointerdown",e => {
+  launchButton.addEventListener("pointerdown", e => {
     e.preventDefault();
     launchBall();
   });
 }
 
-const startButton=document.getElementById("startButton");
+const startButton = document.getElementById("startButton");
+
 if (startButton) {
-  startButton.addEventListener("click",startGame);
+  startButton.addEventListener("click", startGame);
 }
 
-const restartButton=document.getElementById("restartButton");
+const restartButton = document.getElementById("restartButton");
+
 if (restartButton) {
-  restartButton.addEventListener("click",startGame);
+  restartButton.addEventListener("click", startGame);
 }
 
-window.addEventListener("keydown",e => {
-  if (e.code==="ArrowLeft" || e.code==="KeyA") leftPressed=true;
-  if (e.code==="ArrowRight" || e.code==="KeyD") rightPressed=true;
-  if (e.code==="Space") launchBall();
+window.addEventListener("keydown", e => {
+  if (e.code === "ArrowLeft" || e.code === "KeyA") leftPressed = true;
+  if (e.code === "ArrowRight" || e.code === "KeyD") rightPressed = true;
+  if (e.code === "Space") launchBall();
 });
 
-window.addEventListener("keyup",e => {
-  if (e.code==="ArrowLeft" || e.code==="KeyA") leftPressed=false;
-  if (e.code==="ArrowRight" || e.code==="KeyD") rightPressed=false;
+window.addEventListener("keyup", e => {
+  if (e.code === "ArrowLeft" || e.code === "KeyA") leftPressed = false;
+  if (e.code === "ArrowRight" || e.code === "KeyD") rightPressed = false;
 });
 
+/* Iniciar correctamente: no llamar gameLoop() directamente */
 resetBall();
-gameLoop();
+draw();
+requestAnimationFrame(gameLoop);
+
