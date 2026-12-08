@@ -21,7 +21,7 @@ let rightAngle = Math.PI - 0.35;
 
 const leftPivot = { x: 220, y: 790 };
 const rightPivot = { x: 380, y: 790 };
-const flipperLength = 112;
+const flipperLength = 100.5;
 const flipperRadius = 13;
 
 /* AUDIO */
@@ -83,8 +83,8 @@ function playTone(freq, duration, type, volume, delay = 0) {
 
 function soundEffect(type) {
   if (!audioEnabled) return;
-  initAudio();
 
+  initAudio();
   if (!audioContext) return;
 
   if (type === "bumper") {
@@ -107,30 +107,36 @@ function soundEffect(type) {
   }
 }
 
-function startMusic() {
+async function startMusic() {
   if (!audioEnabled) return;
 
   initAudio();
   if (!audioContext) return;
 
+  try {
+    await audioContext.resume();
+  } catch (error) {
+    return;
+  }
+
   stopMusic();
   musicStep = 0;
+
+  playTone(523, 0.25, "triangle", 0.08);
 
   musicTimer = setInterval(() => {
     if (!playing || !audioEnabled) return;
 
     const note = melody[musicStep % melody.length];
 
-    if (note) {
-      playTone(note, 0.15, "triangle", 0.018);
-    }
+    playTone(note, 0.18, "triangle", 0.045);
 
     if (musicStep % 2 === 0) {
       const bassNote = bass[
         Math.floor(musicStep / 2) % bass.length
       ];
 
-      playTone(bassNote, 0.20, "sine", 0.025);
+      playTone(bassNote, 0.22, "sine", 0.04);
     }
 
     musicStep++;
@@ -164,11 +170,13 @@ function createSoundButton() {
     cursor: "pointer"
   });
 
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     audioEnabled = !audioEnabled;
 
     if (audioEnabled) {
       initAudio();
+      if (audioContext) await audioContext.resume();
+
       button.textContent = "🔊 SONIDO ON";
 
       if (playing) startMusic();
@@ -181,7 +189,7 @@ function createSoundButton() {
   document.body.appendChild(button);
 }
 
-/* ELEMENTOS DEL JUEGO */
+/* ELEMENTOS */
 
 const bumpers = [
   {x:180,y:190,r:34,power:13,color:"#f3a63c",points:500,flash:0,cooldown:0},
@@ -221,7 +229,7 @@ function addCurve(points, steps = 3) {
   }
 }
 
-/* RIELES EXTERIORES */
+/* RIELES */
 
 addCurve([
   {x:105,y:45},{x:76,y:100},{x:82,y:170},{x:112,y:230},
@@ -235,15 +243,7 @@ addCurve([
   {x:484,y:650},{x:449,y:735},{x:382,y:820}
 ]);
 
-/* CIERRE SUPERIOR */
-
-addCurve([
-  {x:105,y:45},
-  {x:300,y:45},
-  {x:495,y:45}
-]);
-
-/* RAMPAS */
+addCurve([{x:105,y:45},{x:300,y:45},{x:495,y:45}]);
 
 addCurve([{x:105,y:235},{x:170,y:220},{x:220,y:250},{x:245,y:300}]);
 addCurve([{x:495,y:235},{x:430,y:220},{x:380,y:250},{x:355,y:300}]);
@@ -251,8 +251,6 @@ addCurve([{x:105,y:440},{x:160,y:455},{x:190,y:495},{x:175,y:540}]);
 addCurve([{x:495,y:440},{x:440,y:455},{x:410,y:495},{x:425,y:540}]);
 addCurve([{x:140,y:650},{x:175,y:685},{x:205,y:710},{x:220,y:745}]);
 addCurve([{x:460,y:650},{x:425,y:685},{x:395,y:710},{x:380,y:745}]);
-
-/* BORDES DEL DESAGÜE */
 
 addCurve([{x:218,y:820},{x:240,y:832},{x:265,y:835}]);
 addCurve([{x:382,y:820},{x:360,y:832},{x:335,y:835}]);
@@ -264,7 +262,7 @@ walls.forEach(w => {
   railPath.lineTo(w.x2, w.y2);
 });
 
-/* PELOTA */
+/* PELOTA Y PARTIDA */
 
 function resetBall() {
   ball.x = 300;
@@ -403,11 +401,10 @@ function collideCircle(obj, isBumper = false) {
     if (obj.cooldown > 0) return;
 
     obj.cooldown = 10;
-
     ball.vx = nx * obj.power + (Math.random() - 0.5) * 2;
     ball.vy = ny * obj.power;
-
     obj.flash = 12;
+
     addScore(obj.points);
     soundEffect("bumper");
   } else {
@@ -474,7 +471,7 @@ function updateFlippers() {
   rightAngle += (rt - rightAngle) * 0.32;
 }
 
-/* ACTUALIZACIÓN Y PROTECCIÓN DE LA PISTA */
+/* ACTUALIZACIÓN */
 
 function update() {
   frame++;
@@ -500,8 +497,6 @@ function update() {
   ball.vx *= 0.998;
   ball.vy *= 0.998;
 
-  /* Subpasos para evitar atravesar los rieles */
-
   const speed = Math.hypot(ball.vx, ball.vy);
   const substeps = Math.max(1, Math.ceil(speed / 4));
 
@@ -517,8 +512,6 @@ function update() {
     collideFlipper(leftPivot, leftAngle, leftPressed, -1);
     collideFlipper(rightPivot, rightAngle, rightPressed, 1);
 
-    /* Límites de seguridad laterales */
-
     if (ball.x < 50) {
       ball.x = 50;
       ball.vx = Math.abs(ball.vx) * 0.85;
@@ -529,14 +522,10 @@ function update() {
       ball.vx = -Math.abs(ball.vx) * 0.85;
     }
 
-    /* Protección superior */
-
     if (ball.y < 35) {
       ball.y = 35;
       ball.vy = Math.abs(ball.vy) * 0.8;
     }
-
-    /* ÚNICA ZONA DE PÉRDIDA: ENTRE LAS PALETAS */
 
     if (ball.y + ball.r >= 835) {
       if (ball.x > 265 && ball.x < 335) {
@@ -881,7 +870,7 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-/* CONTROLES TÁCTILES */
+/* CONTROLES */
 
 function bindHold(id, setter) {
   const el = document.getElementById(id);
