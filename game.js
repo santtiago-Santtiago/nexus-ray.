@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Salida controlada del carril de lanzamiento
+// Carril de lanzamiento reforzado
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -66,7 +66,6 @@ let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
 
-// Evita repetir la transición de salida.
 let launchExitStarted = false;
 
 const GRAVITY = 0.19;
@@ -78,6 +77,11 @@ const LAUNCH_START_Y = 660;
 
 const LAUNCH_LANE_TOP = 185;
 const LAUNCH_LANE_BOTTOM = 810;
+
+// Límites seguros para el centro de la pelota.
+// Evitan que atraviese los laterales del carril.
+const LAUNCH_LEFT_LIMIT = 540;
+const LAUNCH_RIGHT_LIMIT = 566;
 
 const CYAN_ZONE = {
   left: 475,
@@ -467,7 +471,7 @@ function collideWall(a, b) {
   const closestX = a.x + t * dx;
   const closestY = a.y + t * dy;
 
-  // Deja libre la zona de transición azul.
+  // Zona libre para el paso hacia la pista.
   if (
     closestX >= CYAN_ZONE.left &&
     closestX <= CYAN_ZONE.right &&
@@ -503,6 +507,37 @@ function collideWall(a, b) {
 
   ball.x = closestX + nx * (radius + 0.5);
   ball.y = closestY + ny * (radius + 0.5);
+}
+
+// ==========================================
+// PROTECCIÓN FÍSICA DEL CARRIL
+// ==========================================
+
+function enforceLaunchLaneWalls() {
+  if (!ball.launched || launchExitStarted) return;
+
+  // Mientras la pelota está dentro del carril,
+  // no permitimos que atraviese ninguno de sus lados.
+  if (
+    ball.y > 180 &&
+    ball.y < LAUNCH_LANE_BOTTOM + 20
+  ) {
+    if (ball.x < LAUNCH_LEFT_LIMIT) {
+      ball.x = LAUNCH_LEFT_LIMIT;
+
+      if (ball.vx < 0) {
+        ball.vx = Math.abs(ball.vx) * 0.35;
+      }
+    }
+
+    if (ball.x > LAUNCH_RIGHT_LIMIT) {
+      ball.x = LAUNCH_RIGHT_LIMIT;
+
+      if (ball.vx > 0) {
+        ball.vx = -Math.abs(ball.vx) * 0.35;
+      }
+    }
+  }
 }
 
 // ==========================================
@@ -669,7 +704,6 @@ function returnBallToSpring() {
 }
 
 function keepBallInLaunchLane() {
-  // La bolita queda quieta en el resorte antes del lanzamiento.
   if (!ball.launched) {
     ball.x = LAUNCH_START_X;
     ball.y = LAUNCH_START_Y;
@@ -678,8 +712,8 @@ function keepBallInLaunchLane() {
     return false;
   }
 
-  // Si ya salió del carril, no puede ser enviada
-  // nuevamente al resorte por este detector.
+  // Si vuelve hacia abajo antes de salir,
+  // regresa al resorte.
   if (!launchExitStarted) {
     const insideReturnLane =
       ball.x >= 526 &&
@@ -693,10 +727,7 @@ function keepBallInLaunchLane() {
     }
   }
 
-  // SALIDA CONTROLADA:
-  // Al alcanzar la parte superior del carril,
-  // la colocamos dentro del paso azul y le damos
-  // velocidad hacia la izquierda.
+  // Salida controlada hacia la zona azul.
   if (
     !launchExitStarted &&
     ball.vy < 0 &&
@@ -759,6 +790,9 @@ function update() {
   for (let i = 0; i < steps; i++) {
     ball.x += ball.vx / steps;
     ball.y += ball.vy / steps;
+
+    // Primero se refuerzan los límites del carril.
+    enforceLaunchLaneWalls();
 
     for (let pass = 0; pass < 2; pass++) {
       collisionWalls.forEach(w => {
