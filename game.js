@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Salida del carril de lanzamiento corregida
+// Salida controlada del carril de lanzamiento
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -66,7 +66,7 @@ let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
 
-// Controla una sola vez la salida hacia la pista.
+// Evita repetir la transición de salida.
 let launchExitStarted = false;
 
 const GRAVITY = 0.19;
@@ -467,6 +467,7 @@ function collideWall(a, b) {
   const closestX = a.x + t * dx;
   const closestY = a.y + t * dy;
 
+  // Deja libre la zona de transición azul.
   if (
     closestX >= CYAN_ZONE.left &&
     closestX <= CYAN_ZONE.right &&
@@ -668,7 +669,7 @@ function returnBallToSpring() {
 }
 
 function keepBallInLaunchLane() {
-  // Antes del lanzamiento, la bolita queda en el resorte.
+  // La bolita queda quieta en el resorte antes del lanzamiento.
   if (!ball.launched) {
     ball.x = LAUNCH_START_X;
     ball.y = LAUNCH_START_Y;
@@ -677,28 +678,40 @@ function keepBallInLaunchLane() {
     return false;
   }
 
-  // Solo recuperamos la bolita si realmente vuelve
-  // hacia abajo dentro del carril estrecho del resorte.
-  const insideReturnLane =
-    ball.x >= 526 &&
-    ball.x <= 580 &&
-    ball.y > LAUNCH_LANE_TOP &&
-    ball.y < LAUNCH_LANE_BOTTOM;
+  // Si ya salió del carril, no puede ser enviada
+  // nuevamente al resorte por este detector.
+  if (!launchExitStarted) {
+    const insideReturnLane =
+      ball.x >= 526 &&
+      ball.x <= 580 &&
+      ball.y > LAUNCH_LANE_TOP &&
+      ball.y < LAUNCH_LANE_BOTTOM;
 
-  if (insideReturnLane && ball.vy > 0) {
-    returnBallToSpring();
-    return true;
+    if (insideReturnLane && ball.vy > 0) {
+      returnBallToSpring();
+      return true;
+    }
   }
 
-  // Al llegar a la parte superior, sale hacia la izquierda.
-  // No se vuelve a centrar ni se bloquea dentro del carril.
+  // SALIDA CONTROLADA:
+  // Al alcanzar la parte superior del carril,
+  // la colocamos dentro del paso azul y le damos
+  // velocidad hacia la izquierda.
   if (
     !launchExitStarted &&
-    ball.y < 170 &&
+    ball.vy < 0 &&
+    ball.y <= 180 &&
     ball.x >= 526 &&
     ball.x <= 580
   ) {
+    ball.x = 514;
+    ball.y = 170;
+
     ball.vx = -8;
+    ball.vy = -2;
+
+    ball.trail = [];
+
     launchExitStarted = true;
   }
 
