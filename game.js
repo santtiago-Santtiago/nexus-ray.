@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Pista celeste, relanzamiento y paletas alineadas
+// Salida del carril de lanzamiento corregida
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -66,6 +66,9 @@ let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
 
+// Controla una sola vez la salida hacia la pista.
+let launchExitStarted = false;
+
 const GRAVITY = 0.19;
 const WALL_BOUNCE = 0.84;
 const MAX_BALL_SPEED = 40;
@@ -76,9 +79,6 @@ const LAUNCH_START_Y = 660;
 const LAUNCH_LANE_TOP = 185;
 const LAUNCH_LANE_BOTTOM = 810;
 
-// Zona celeste superior sin colisiones.
-// Se comprueba el punto de contacto con la pared,
-// no solamente la posición de la bolita.
 const CYAN_ZONE = {
   left: 475,
   right: 535,
@@ -189,7 +189,7 @@ const launchWalls = [
 const collisionWalls = [...walls, ...launchWalls];
 
 // ==========================================
-// PALETAS ALINEADAS
+// PALETAS
 // ==========================================
 
 const flippers = {
@@ -374,6 +374,8 @@ function fireSpring() {
 
   ball.trail = [];
 
+  launchExitStarted = false;
+
   springCompression = 0;
   stuckFrames = 0;
   rescueShown = false;
@@ -465,8 +467,6 @@ function collideWall(a, b) {
   const closestX = a.x + t * dx;
   const closestY = a.y + t * dy;
 
-  // La zona celeste no genera rebotes.
-  // Se anula solamente el contacto localizado en esa zona.
   if (
     closestX >= CYAN_ZONE.left &&
     closestX <= CYAN_ZONE.right &&
@@ -644,7 +644,7 @@ function collideFlipper(f) {
 }
 
 // ==========================================
-// RECUPERAR BOLITA EN EL CARRIL DEL RESORTE
+// CONTROL DEL CARRIL DE LANZAMIENTO
 // ==========================================
 
 function returnBallToSpring() {
@@ -659,6 +659,7 @@ function returnBallToSpring() {
 
   springCompression = 0;
   launchPressed = false;
+  launchExitStarted = false;
 
   stuckFrames = 0;
   rescueShown = false;
@@ -666,10 +667,8 @@ function returnBallToSpring() {
   stuckPrompt.classList.add("hidden");
 }
 
-// Devuelve true cuando la bolita fue recuperada.
 function keepBallInLaunchLane() {
-  // Si todavía no fue lanzada, queda asegurada
-  // en el centro del resorte.
+  // Antes del lanzamiento, la bolita queda en el resorte.
   if (!ball.launched) {
     ball.x = LAUNCH_START_X;
     ball.y = LAUNCH_START_Y;
@@ -678,29 +677,29 @@ function keepBallInLaunchLane() {
     return false;
   }
 
-  // Cuando vuelve hacia abajo por el sector derecho,
-  // se recupera sin perder una vida.
-  const insideReturnArea =
-    ball.x >= 480 &&
-    ball.x <= 600 &&
+  // Solo recuperamos la bolita si realmente vuelve
+  // hacia abajo dentro del carril estrecho del resorte.
+  const insideReturnLane =
+    ball.x >= 526 &&
+    ball.x <= 580 &&
     ball.y > LAUNCH_LANE_TOP &&
     ball.y < LAUNCH_LANE_BOTTOM;
 
-  if (insideReturnArea && ball.vy > 0) {
+  if (insideReturnLane && ball.vy > 0) {
     returnBallToSpring();
     return true;
   }
 
-  // Mientras sube por el carril de lanzamiento,
-  // permanece centrada entre los rieles.
+  // Al llegar a la parte superior, sale hacia la izquierda.
+  // No se vuelve a centrar ni se bloquea dentro del carril.
   if (
-    ball.y > LAUNCH_LANE_TOP &&
-    ball.y < LAUNCH_LANE_BOTTOM &&
-    ball.x >= 500 &&
-    ball.x <= 600
+    !launchExitStarted &&
+    ball.y < 170 &&
+    ball.x >= 526 &&
+    ball.x <= 580
   ) {
-    ball.x = LAUNCH_START_X;
-    ball.vx = 0;
+    ball.vx = -8;
+    launchExitStarted = true;
   }
 
   return false;
@@ -722,8 +721,6 @@ function update() {
     );
   }
 
-  // La bolita no puede moverse ni escaparse
-  // mientras espera el lanzamiento.
   if (!ball.launched) {
     ball.x = LAUNCH_START_X;
     ball.y = LAUNCH_START_Y;
@@ -756,8 +753,6 @@ function update() {
       });
     }
 
-    // Si volvió al carril, se detiene la física
-    // y queda lista para volver a lanzarse.
     if (keepBallInLaunchLane()) {
       return;
     }
@@ -991,6 +986,7 @@ function resetBall() {
 
   springCompression = 0;
   launchPressed = false;
+  launchExitStarted = false;
 
   stuckFrames = 0;
   rescueShown = false;
