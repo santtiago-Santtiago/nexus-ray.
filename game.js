@@ -1,9 +1,9 @@
-
+ñ
 "use strict";
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Transición controlada del carril a la pista
+// Salida controlada del carril de lanzamiento
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -11,7 +11,6 @@ const ctx = canvas.getContext("2d");
 
 const W = 600;
 const H = 900;
-
 canvas.width = W;
 canvas.height = H;
 
@@ -25,17 +24,12 @@ boardImage.onload = () => {
 };
 boardImage.onerror = () => console.error("No se pudo cargar la imagen de NEXUS RAY");
 
-// ==========================================
-// INTERFAZ
-// ==========================================
-
 const scoreElement = document.getElementById("score");
 const livesElement = document.getElementById("lives");
 const startScreen = document.getElementById("startScreen");
 const gameOverScreen = document.getElementById("gameOver");
 const stuckPrompt = document.getElementById("stuckPrompt");
 const finalScore = document.getElementById("finalScore");
-
 const startButton = document.getElementById("startButton");
 const restartButton = document.getElementById("restartButton");
 const launchButton = document.getElementById("launchButton");
@@ -44,10 +38,7 @@ const soundButton = document.getElementById("soundButton");
 const leftButton = document.getElementById("leftFlipper");
 const rightButton = document.getElementById("rightFlipper");
 
-// ==========================================
-// ESTADO GENERAL
-// ==========================================
-
+// ESTADO
 let playing = false;
 let score = 0;
 let lives = 3;
@@ -63,10 +54,8 @@ let stuckFrames = 0;
 let rescueShown = false;
 
 let launchExitStarted = false;
-
-// Tiempo durante el cual se permite cruzar
-// el tramo de pared que separa el carril.
-let launchExitFrames = 0;
+let launchTransitionFrames = 0;
+let launchTransitionStart = { x: 553, y: 125 };
 
 const GRAVITY = 0.19;
 const WALL_BOUNCE = 0.84;
@@ -74,10 +63,8 @@ const MAX_BALL_SPEED = 40;
 
 const LAUNCH_START_X = 553;
 const LAUNCH_START_Y = 660;
-
 const LAUNCH_LANE_TOP = 185;
 const LAUNCH_LANE_BOTTOM = 810;
-
 const LAUNCH_LEFT_LIMIT = 540;
 const LAUNCH_RIGHT_LIMIT = 566;
 
@@ -91,10 +78,7 @@ const ball = {
   trail: []
 };
 
-// ==========================================
-// OBSTÁCULOS CIRCULARES
-// ==========================================
-
+// OBSTÁCULOS
 const bumpers = [
   { x: 188, y: 208, r: 37, points: 100, inside: false },
   { x: 410, y: 208, r: 37, points: 100, inside: false },
@@ -107,10 +91,6 @@ const bumpers = [
   { x: 463, y: 509, r: 14, points: 50, inside: false }
 ];
 
-// ==========================================
-// OBJETIVOS RECTANGULARES
-// ==========================================
-
 const targets = [
   { x: 92, y: 263, w: 75, h: 37, hit: false },
   { x: 92, y: 305, w: 75, h: 37, hit: false },
@@ -119,10 +99,7 @@ const targets = [
   { x: 228, y: 438, w: 144, h: 31, hit: false }
 ];
 
-// ==========================================
-// PAREDES Y RIELES
-// ==========================================
-
+// PAREDES
 const walls = [
   [{ x: 54, y: 75 }, { x: 45, y: 160 }],
   [{ x: 45, y: 160 }, { x: 45, y: 570 }],
@@ -169,10 +146,6 @@ const walls = [
   [{ x: 505, y: 735 }, { x: 440, y: 760 }]
 ];
 
-// ==========================================
-// CARRIL DE LANZAMIENTO
-// ==========================================
-
 const launchWalls = [
   [{ x: 526, y: 810 }, { x: 526, y: 185 }],
   [{ x: 580, y: 810 }, { x: 580, y: 165 }],
@@ -183,10 +156,7 @@ const launchWalls = [
 
 const collisionWalls = [...walls, ...launchWalls];
 
-// ==========================================
 // PALETAS
-// ==========================================
-
 const flippers = {
   left: {
     x: 175, y: 786, length: 120, thickness: 13,
@@ -214,12 +184,9 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 
   const leftTarget = leftPressed
-    ? flippers.left.activeAngle
-    : flippers.left.restAngle;
-
+    ? flippers.left.activeAngle : flippers.left.restAngle;
   const rightTarget = rightPressed
-    ? flippers.right.activeAngle
-    : flippers.right.restAngle;
+    ? flippers.right.activeAngle : flippers.right.restAngle;
 
   flippers.left.angle += (leftTarget - flippers.left.angle) * 0.55;
   flippers.right.angle += (rightTarget - flippers.right.angle) * 0.55;
@@ -228,10 +195,7 @@ function updateFlippers() {
   if (!rightPressed) flippers.right.hit = false;
 }
 
-// ==========================================
 // SONIDO
-// ==========================================
-
 function playTone(frequency, duration, type = "sine", volume = 0.04) {
   if (!soundEnabled) return;
 
@@ -239,7 +203,6 @@ function playTone(frequency, duration, type = "sine", volume = 0.04) {
     if (!audioContext) {
       audioContext = new (window.AudioContext || window.webkitAudioContext)();
     }
-
     if (audioContext.state === "suspended") audioContext.resume();
 
     const oscillator = audioContext.createOscillator();
@@ -247,16 +210,13 @@ function playTone(frequency, duration, type = "sine", volume = 0.04) {
 
     oscillator.type = type;
     oscillator.frequency.value = frequency;
-
     gain.gain.setValueAtTime(volume, audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(
-      0.001,
-      audioContext.currentTime + duration
+      0.001, audioContext.currentTime + duration
     );
 
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
-
     oscillator.start();
     oscillator.stop(audioContext.currentTime + duration);
   } catch (error) {
@@ -269,19 +229,15 @@ function soundEffect(kind) {
     playTone(650, 0.15);
     setTimeout(() => playTone(900, 0.12), 50);
   }
-
   if (kind === "target") {
     playTone(500, 0.12, "triangle");
     setTimeout(() => playTone(750, 0.15, "triangle"), 80);
   }
-
   if (kind === "flipper") playTone(180, 0.08, "square", 0.025);
-
   if (kind === "launch") {
     playTone(100, 0.3, "sawtooth", 0.06);
     setTimeout(() => playTone(420, 0.2), 100);
   }
-
   if (kind === "lose") playTone(130, 0.4, "triangle");
 }
 
@@ -291,10 +247,7 @@ soundButton.addEventListener("click", () => {
   if (soundEnabled) playTone(500, 0.1);
 });
 
-// ==========================================
 // PUNTUACIÓN Y VIDAS
-// ==========================================
-
 function updateScore(amount) {
   score += amount;
   scoreElement.textContent = score;
@@ -304,10 +257,7 @@ function updateLives() {
   livesElement.textContent = lives;
 }
 
-// ==========================================
-// RESORTE Y LANZAMIENTO
-// ==========================================
-
+// RESORTE
 function startSpringCharge(e) {
   if (e) e.preventDefault();
   if (!playing || ball.launched) return;
@@ -329,8 +279,7 @@ function releaseSpring(e) {
 }
 
 function fireSpring() {
-  const power = springCompression;
-  const launchForce = 18 + power * 20;
+  const launchForce = 18 + springCompression * 20;
 
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
@@ -340,13 +289,13 @@ function fireSpring() {
   ball.trail = [];
 
   launchExitStarted = false;
-  launchExitFrames = 0;
+  launchTransitionFrames = 0;
 
   springCompression = 0;
   stuckFrames = 0;
   rescueShown = false;
-
   stuckPrompt.classList.add("hidden");
+
   soundEffect("launch");
 }
 
@@ -359,10 +308,7 @@ window.addEventListener("pointerup", () => {
   if (launchPressed) releaseSpring();
 });
 
-// ==========================================
 // CONTROLES DE PALETAS
-// ==========================================
-
 function pressLeft(e) {
   e.preventDefault();
   leftPressed = true;
@@ -405,20 +351,15 @@ window.addEventListener("keyup", e => {
   if (e.code === "Space") releaseSpring(e);
 });
 
-// ==========================================
 // COLISIÓN CON PAREDES
-// ==========================================
-
 function collideWall(a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSq = dx * dx + dy * dy;
-
   if (!lengthSq) return;
 
   let t = (
-    (ball.x - a.x) * dx +
-    (ball.y - a.y) * dy
+    (ball.x - a.x) * dx + (ball.y - a.y) * dy
   ) / lengthSq;
 
   t = Math.max(0, Math.min(1, t));
@@ -428,7 +369,6 @@ function collideWall(a, b) {
 
   let nx = ball.x - closestX;
   let ny = ball.y - closestY;
-
   const distance = Math.hypot(nx, ny);
   const radius = ball.r + 3;
 
@@ -454,20 +394,7 @@ function collideWall(a, b) {
   ball.y = closestY + ny * (radius + 0.5);
 }
 
-// Identifica exclusivamente la pared vertical x=520.
-function isExitBarrier(w) {
-  return (
-    w[0].x === 520 &&
-    w[1].x === 520 &&
-    w[0].y === 125 &&
-    w[1].y === 470
-  );
-}
-
-// ==========================================
-// PROTECCIÓN FÍSICA DEL CARRIL
-// ==========================================
-
+// LÍMITES DEL CARRIL
 function enforceLaunchLaneWalls() {
   if (!ball.launched || launchExitStarted) return;
 
@@ -484,10 +411,7 @@ function enforceLaunchLaneWalls() {
   }
 }
 
-// ==========================================
-// COLISIÓN CON OBSTÁCULOS CIRCULARES
-// ==========================================
-
+// OBSTÁCULOS CIRCULARES
 function collideBumpers() {
   bumpers.forEach(b => {
     const dx = ball.x - b.x;
@@ -521,10 +445,7 @@ function collideBumpers() {
   });
 }
 
-// ==========================================
-// COLISIÓN CON OBJETIVOS RECTANGULARES
-// ==========================================
-
+// OBJETIVOS RECTANGULARES
 function collideTargets() {
   targets.forEach(t => {
     if (t.hit) return;
@@ -557,10 +478,7 @@ function collideTargets() {
   });
 }
 
-// ==========================================
-// COLISIÓN CON PALETAS
-// ==========================================
-
+// PALETAS
 function collideFlipper(f) {
   if (!f.active || f.hit) return;
 
@@ -570,8 +488,7 @@ function collideFlipper(f) {
   const lengthSq = dx * dx + dy * dy;
 
   let t = (
-    (ball.x - p.x1) * dx +
-    (ball.y - p.y1) * dy
+    (ball.x - p.x1) * dx + (ball.y - p.y1) * dy
   ) / lengthSq;
 
   t = Math.max(0, Math.min(1, t));
@@ -609,10 +526,7 @@ function collideFlipper(f) {
   soundEffect("flipper");
 }
 
-// ==========================================
-// CONTROL DEL CARRIL DE LANZAMIENTO
-// ==========================================
-
+// DEVOLVER AL RESORTE
 function returnBallToSpring() {
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
@@ -624,12 +538,59 @@ function returnBallToSpring() {
   springCompression = 0;
   launchPressed = false;
   launchExitStarted = false;
-  launchExitFrames = 0;
+  launchTransitionFrames = 0;
 
   stuckFrames = 0;
   rescueShown = false;
-
   stuckPrompt.classList.add("hidden");
+}
+
+// TRANSICIÓN CONTROLADA DE LA RAMPA A LA MESA
+function startLaunchExit() {
+  if (launchExitStarted) return;
+
+  launchExitStarted = true;
+  launchTransitionFrames = 12;
+
+  launchTransitionStart.x = ball.x;
+  launchTransitionStart.y = ball.y;
+
+  ball.vx = 0;
+  ball.vy = 0;
+  ball.trail = [];
+}
+
+function updateLaunchTransition() {
+  if (launchTransitionFrames <= 0) return false;
+
+  const total = 12;
+  const elapsed = total - launchTransitionFrames + 1;
+  const t = elapsed / total;
+
+  // Trayectoria suave desde la parte superior del carril
+  // hacia el interior de la mesa.
+  const smooth = t * t * (3 - 2 * t);
+
+  ball.x = launchTransitionStart.x +
+    (500 - launchTransitionStart.x) * smooth;
+
+  ball.y = launchTransitionStart.y +
+    (170 - launchTransitionStart.y) * smooth;
+
+  ball.vx = 0;
+  ball.vy = 0;
+
+  launchTransitionFrames--;
+
+  if (launchTransitionFrames <= 0) {
+    ball.x = 500;
+    ball.y = 170;
+    ball.vx = -3.2;
+    ball.vy = 3.5;
+    ball.trail = [];
+  }
+
+  return true;
 }
 
 function keepBallInLaunchLane() {
@@ -652,38 +613,23 @@ function keepBallInLaunchLane() {
       returnBallToSpring();
       return true;
     }
-  }
 
-  // Cruza la separación hacia la izquierda.
-  // La barrera x=520 se omite temporalmente
-  // para que la colisión no la devuelva al carril.
-  if (
-    !launchExitStarted &&
-    ball.vy < 0 &&
-    ball.y <= 180 &&
-    ball.x >= 526 &&
-    ball.x <= 580
-  ) {
-    ball.x = 512;
-    ball.y = 170;
-
-    // Trayectoria hacia el interior de la mesa.
-    ball.vx = -4.5;
-    ball.vy = 2.5;
-
-    ball.trail = [];
-
-    launchExitStarted = true;
-    launchExitFrames = 14;
+    // La salida se activa recién al llegar a la parte
+    // superior del carril, no a la altura de la pared.
+    if (
+      ball.vy < 0 &&
+      ball.y <= 125 &&
+      ball.x >= 526 &&
+      ball.x <= 580
+    ) {
+      startLaunchExit();
+    }
   }
 
   return false;
 }
 
-// ==========================================
 // FÍSICA PRINCIPAL
-// ==========================================
-
 function update() {
   if (!playing) return;
 
@@ -701,10 +647,19 @@ function update() {
     return;
   }
 
+  // Durante la salida se controla la trayectoria y no
+  // se ejecutan colisiones contra paredes.
+  if (launchTransitionFrames > 0) {
+    updateLaunchTransition();
+
+    ball.trail.push({ x: ball.x, y: ball.y });
+    if (ball.trail.length > 12) ball.trail.shift();
+    return;
+  }
+
   ball.vy += GRAVITY;
 
   const speed = Math.hypot(ball.vx, ball.vy);
-
   if (speed > MAX_BALL_SPEED) {
     ball.vx = ball.vx / speed * MAX_BALL_SPEED;
     ball.vy = ball.vy / speed * MAX_BALL_SPEED;
@@ -718,28 +673,19 @@ function update() {
 
     enforceLaunchLaneWalls();
 
+    // La pared vertical que separa el carril se mantiene
+    // activa. La transición termina antes de llegar a ella.
     for (let pass = 0; pass < 2; pass++) {
-      collisionWalls.forEach(w => {
-        // Durante la transición se deja pasar
-        // solamente la barrera vertical de salida.
-        if (launchExitFrames > 0 && isExitBarrier(w)) return;
-        collideWall(w[0], w[1]);
-      });
+      collisionWalls.forEach(w => collideWall(w[0], w[1]));
     }
 
     if (keepBallInLaunchLane()) return;
+    if (launchTransitionFrames > 0) return;
 
     collideBumpers();
     collideTargets();
-
     collideFlipper(flippers.left);
     collideFlipper(flippers.right);
-  }
-
-  // El contador baja una vez por cuadro,
-  // no una vez por subpaso de física.
-  if (launchExitFrames > 0) {
-    launchExitFrames--;
   }
 
   ball.vx *= 0.999;
@@ -776,10 +722,7 @@ function update() {
   }
 }
 
-// ==========================================
 // DIBUJO DE PALETAS
-// ==========================================
-
 function drawFlipper(f) {
   const p = getFlipperPoints(f);
   const angle = f.angle;
@@ -793,7 +736,6 @@ function drawFlipper(f) {
   const d = { x: p.x1 - nx * half, y: p.y1 - ny * half };
 
   ctx.save();
-
   ctx.shadowColor = "#ffb52f";
   ctx.shadowBlur = 14;
 
@@ -812,7 +754,6 @@ function drawFlipper(f) {
 
   ctx.fillStyle = gradient;
   ctx.fill();
-
   ctx.strokeStyle = "#fff0b2";
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -835,14 +776,15 @@ function drawFlipper(f) {
   ctx.restore();
 }
 
-// ==========================================
 // DIBUJO DE PELOTA
-// ==========================================
-
 function drawBall() {
   ball.trail.forEach((p, i) => {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, ball.r * (i / ball.trail.length) * 0.7, 0, Math.PI * 2);
+    ctx.arc(
+      p.x, p.y,
+      ball.r * (i / ball.trail.length) * 0.7,
+      0, Math.PI * 2
+    );
     ctx.fillStyle = "rgba(255,220,140,0.25)";
     ctx.fill();
   });
@@ -865,10 +807,7 @@ function drawBall() {
   ctx.stroke();
 }
 
-// ==========================================
 // FONDO Y DIBUJO
-// ==========================================
-
 function drawBackground() {
   ctx.fillStyle = "#080d20";
   ctx.fillRect(0, 0, W, H);
@@ -891,10 +830,7 @@ function draw() {
   drawBall();
 }
 
-// ==========================================
-// REINICIO Y VIDAS
-// ==========================================
-
+// REINICIO
 function resetBall() {
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
@@ -907,7 +843,7 @@ function resetBall() {
   springCompression = 0;
   launchPressed = false;
   launchExitStarted = false;
-  launchExitFrames = 0;
+  launchTransitionFrames = 0;
 
   stuckFrames = 0;
   rescueShown = false;
@@ -931,7 +867,6 @@ function startGame() {
 
   scoreElement.textContent = "0";
   updateLives();
-
   targets.forEach(t => t.hit = false);
 
   playing = true;
@@ -978,30 +913,20 @@ function rescueBall() {
   }
 }
 
-// ==========================================
 // BOTONES
-// ==========================================
-
 startButton.addEventListener("click", startGame);
 restartButton.addEventListener("click", startGame);
 rescueButton.addEventListener("click", rescueBall);
 
-// ==========================================
 // BUCLE PRINCIPAL
-// ==========================================
-
 function gameLoop() {
   update();
   draw();
   requestAnimationFrame(gameLoop);
 }
 
-// ==========================================
 // INICIALIZACIÓN
-// ==========================================
-
 playing = false;
-
 startScreen.classList.remove("hidden");
 gameOverScreen.classList.add("hidden");
 stuckPrompt.classList.add("hidden");
