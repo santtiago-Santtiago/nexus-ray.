@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
   <main id="gameContainer">
 
     <header class="top-bar">
@@ -21,11 +20,13 @@
       <div class="score-panel">
         <span>PUNTUACIÓN</span>
         <strong id="score">0</strong>
+        <small>VIDAS: <b id="lives">3</b></small>
       </div>
     </header>
 
     <section class="machine">
       <div class="machine-frame">
+
         <canvas id="gameCanvas" width="600" height="900">
           Tu navegador no admite este juego.
         </canvas>
@@ -45,6 +46,11 @@
             <button id="restartButton">VOLVER A JUGAR</button>
           </div>
         </div>
+
+        <div id="stuckPrompt" class="stuck-prompt" hidden>
+          <button id="rescueButton">RECUPERAR BOLITA · 1 VIDA</button>
+        </div>
+
       </div>
     </section>
 
