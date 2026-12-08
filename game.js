@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Posición inicial del lanzamiento corregida
+// Posición inicial del lanzamiento ajustada
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -70,9 +70,10 @@ const GRAVITY = 0.19;
 const WALL_BOUNCE = 0.84;
 const MAX_BALL_SPEED = 23;
 
-// Posición inicial dentro del carril de lanzamiento
+// Posición inicial ajustada hacia la punta superior
+// del resorte. Se usa al comenzar, reiniciar y lanzar.
 const LAUNCH_START_X = 553;
-const LAUNCH_START_Y = 735;
+const LAUNCH_START_Y = 660;
 
 const ball = {
   x: LAUNCH_START_X,
@@ -358,8 +359,6 @@ function fireSpring() {
   const power = springCompression;
   const launchForce = 8 + power * 15;
 
-  // Asegura que la bolita esté en la posición correcta
-  // antes de recibir el impulso del resorte.
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
 
@@ -888,8 +887,6 @@ function draw() {
 // ==========================================
 
 function resetBall() {
-  // La bolita reaparece siempre en el mismo punto
-  // corregido del carril de lanzamiento.
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
 
