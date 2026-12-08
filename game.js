@@ -1,3 +1,4 @@
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -62,7 +63,7 @@ const walls = [
   [{x:45,y:760},{x:85,y:830}],
   [{x:45,y:70},{x:495,y:45}],
 
-  // Abertura derecha ampliada
+  // Abertura derecha del carril
   [{x:495,y:45},{x:520,y:90}],
   [{x:520,y:260},{x:545,y:350}],
   [{x:545,y:350},{x:535,y:510}],
@@ -78,21 +79,25 @@ const walls = [
   [{x:390,y:335},{x:460,y:310}],
   [{x:460,y:310},{x:505,y:350}],
   [{x:80,y:590},{x:145,y:630}],
-  [{x:455,y:630},{x:515,y:585}]
+  [{x:455,y:630},{x:515,y:585}],
+
+  // Guías inferiores: conducen hacia las paletas
+  [{x:85,y:830},{x:205,y:770}],
+  [{x:395,y:770},{x:450,y:800}]
 ];
 
 const flippers = {
   left: {
     x:205,
     y:770,
-    length:125,
+    length:80,
     angle:0.25,
     active:false
   },
   right: {
     x:395,
     y:770,
-    length:125,
+    length:80,
     angle:Math.PI-0.25,
     active:false
   }
@@ -315,29 +320,49 @@ function distanceToSegment(px,py,ax,ay,bx,by) {
   return Math.hypot(px-x,py-y);
 }
 
+// Colisión mejorada: la pelota rebota hacia el interior
 function collideWall(a,b) {
-  const distance = distanceToSegment(
-    ball.x,ball.y,a.x,a.y,b.x,b.y
-  );
+  const dx = b.x-a.x;
+  const dy = b.y-a.y;
+  const lengthSq = dx*dx+dy*dy;
 
-  if (distance < ball.r) {
-    const dx = b.x-a.x;
-    const dy = b.y-a.y;
-    const length = Math.hypot(dx,dy);
+  let t = ((ball.x-a.x)*dx+(ball.y-a.y)*dy)/lengthSq;
+  t = Math.max(0,Math.min(1,t));
 
-    const nx = -dy/length;
-    const ny = dx/length;
+  const closestX = a.x+t*dx;
+  const closestY = a.y+t*dy;
 
-    const dot = ball.vx*nx+ball.vy*ny;
+  let nx = ball.x-closestX;
+  let ny = ball.y-closestY;
 
-    if (dot < 0) {
-      ball.vx -= 1.8*dot*nx;
-      ball.vy -= 1.8*dot*ny;
+  const distance = Math.hypot(nx,ny);
+
+  if (distance >= ball.r) return;
+
+  if (distance < 0.001) {
+    const length = Math.sqrt(lengthSq);
+    nx = -dy/length;
+    ny = dx/length;
+
+    if (ball.vx*nx+ball.vy*ny > 0) {
+      nx = -nx;
+      ny = -ny;
     }
-
-    ball.x += nx*(ball.r-distance+1);
-    ball.y += ny*(ball.r-distance+1);
+  } else {
+    nx /= distance;
+    ny /= distance;
   }
+
+  const dot = ball.vx*nx+ball.vy*ny;
+
+  if (dot < 0) {
+    const restitution = 0.85;
+    ball.vx -= (1+restitution)*dot*nx;
+    ball.vy -= (1+restitution)*dot*ny;
+  }
+
+  ball.x = closestX+nx*(ball.r+0.5);
+  ball.y = closestY+ny*(ball.r+0.5);
 }
 
 function collideBumpers() {
@@ -387,7 +412,7 @@ function collideTargets() {
   });
 }
 
-// Carril de lanzamiento: guía la pelota sin choques con las paredes.
+// Carril de lanzamiento
 function updateLaunchLane() {
   const progress = Math.max(
     0,
@@ -396,13 +421,9 @@ function updateLaunchLane() {
 
   const targetX = 570-progress*100;
 
-  // Movimiento suave hacia la curva de entrada
   ball.x += (targetX-ball.x)*0.20;
-
-  // Mantiene la velocidad de subida
   ball.vy = -24;
 
-  // Salida directa al tablero
   if (ball.y <= 180) {
     ball.inLaunchLane = false;
 
@@ -509,13 +530,18 @@ function update() {
     ball.trail.shift();
   }
 
-  // Zona de pérdida entre las paletas
-  if (ball.y > 850 && ball.x > 250 && ball.x < 350) {
+  // Única zona de pérdida: hueco central entre las paletas
+  if (ball.y > 825 && ball.x > 230 && ball.x < 370) {
     loseBall();
     return;
   }
 
-  if (ball.y > 890) {
+  // Protección por si la pelota sale completamente del tablero
+  if (
+    ball.y > H+ball.r ||
+    ball.x < -ball.r ||
+    ball.x > W+ball.r
+  ) {
     loseBall();
     return;
   }
@@ -801,7 +827,7 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-// Estado inicial: mostrar siempre el menú.
+// Estado inicial: mostrar siempre el menú
 playing = false;
 startScreen.classList.remove("hidden");
 gameOverScreen.classList.add("hidden");
