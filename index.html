@@ -1,12 +1,15 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#10101b">
   <title>NEXUS RAY</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
+
   <main class="game-container">
 
     <header class="top-bar">
@@ -22,14 +25,25 @@
     </header>
 
     <section class="board-container">
+
       <canvas id="gameCanvas" width="600" height="900"></canvas>
 
       <div id="startScreen" class="overlay">
         <div class="menu-box">
           <h1>NEXUS <span>RAY</span></h1>
           <p>PINBALL ARCADE</p>
-          <button id="startButton">JUGAR</button>
+
+          <button
+            id="startButton"
+            type="button"
+            onclick="if(typeof startGame === 'function'){startGame();}else{document.getElementById('startError').style.display='block';}">
+            JUGAR
+          </button>
+
           <small>Prepará tus reflejos</small>
+          <small id="startError" style="display:none;color:#ff7777;margin-top:12px;">
+            No se pudo cargar el motor del juego.
+          </small>
         </div>
       </div>
 
@@ -38,24 +52,26 @@
           <h1>FIN DEL JUEGO</h1>
           <p>PUNTUACIÓN FINAL</p>
           <strong id="finalScore">0</strong>
-          <button id="restartButton">VOLVER A JUGAR</button>
+          <button id="restartButton" type="button">VOLVER A JUGAR</button>
         </div>
       </div>
 
       <div id="stuckPrompt" class="stuck-prompt hidden">
         <p>¿La pelota quedó trabada?</p>
-        <button id="rescueButton">USAR OTRA BOLA</button>
+        <button id="rescueButton" type="button">USAR OTRA BOLA</button>
       </div>
+
     </section>
 
     <footer class="controls">
-      <button id="leftFlipper" class="flipper-button">◀</button>
-      <button id="launchButton" class="launch-button">LANZAR</button>
-      <button id="rightFlipper" class="flipper-button">▶</button>
+      <button id="leftFlipper" class="flipper-button" type="button">◀</button>
+      <button id="launchButton" class="launch-button" type="button">LANZAR</button>
+      <button id="rightFlipper" class="flipper-button" type="button">▶</button>
     </footer>
 
   </main>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=2"></script>
+
 </body>
 </html>
