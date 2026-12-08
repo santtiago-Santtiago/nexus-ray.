@@ -7,42 +7,54 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game">
+
+  <main class="game-container">
+
     <header class="top-bar">
       <div class="brand">NEXUS <span>RAY</span></div>
 
       <div class="score-panel">
+        <small>PUNTUACIÓN</small>
         <strong id="score">0</strong>
         <small>VIDAS: <b id="lives">3</b></small>
       </div>
+
+      <button id="soundButton" class="sound-button">🔊</button>
     </header>
 
-    <section class="board-wrap">
+    <section class="board-container">
       <canvas id="gameCanvas" width="600" height="900"></canvas>
 
       <div id="startScreen" class="overlay">
-        <h1>NEXUS RAY</h1>
-        <p>PINBALL ARCADE</p>
-        <button id="startButton">JUGAR</button>
+        <div class="menu-box">
+          <h1>NEXUS <span>RAY</span></h1>
+          <p>PINBALL ARCADE</p>
+          <button id="startButton">JUGAR</button>
+          <small>Prepará tus reflejos</small>
+        </div>
       </div>
 
       <div id="gameOver" class="overlay hidden">
-        <h1>FIN DEL JUEGO</h1>
-        <p>PUNTUACIÓN: <strong id="finalScore">0</strong></p>
-        <button id="restartButton">VOLVER A JUGAR</button>
+        <div class="menu-box">
+          <h1>FIN DEL JUEGO</h1>
+          <p>PUNTUACIÓN</p>
+          <strong id="finalScore">0</strong>
+          <button id="restartButton">VOLVER A JUGAR</button>
+        </div>
       </div>
 
       <div id="stuckPrompt" class="stuck-prompt hidden">
-        <span>PELOTA ATASCADA</span>
+        <p>¿La pelota quedó trabada?</p>
         <button id="rescueButton">USAR OTRA BOLA</button>
       </div>
     </section>
 
     <footer class="controls">
-      <button id="leftFlipper" class="control-button">◀</button>
+      <button id="leftFlipper" class="flipper-button">◀</button>
       <button id="launchButton" class="launch-button">LANZAR</button>
-      <button id="rightFlipper" class="control-button">▶</button>
+      <button id="rightFlipper" class="flipper-button">▶</button>
     </footer>
+
   </main>
 
   <script src="game.js"></script>
