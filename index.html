@@ -1,69 +1,48 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#10101b">
-  <title>NEXUS RAY - Classic Pinball</title>
+  <title>NEXUS RAY</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="gameContainer">
-
+  <main class="game">
     <header class="top-bar">
-      <div class="brand">
-        <span class="brand-light"></span>
-        <h1>NEXUS RAY</h1>
-      </div>
+      <div class="brand">NEXUS <span>RAY</span></div>
 
       <div class="score-panel">
-        <span>PUNTUACIÓN</span>
         <strong id="score">0</strong>
         <small>VIDAS: <b id="lives">3</b></small>
       </div>
     </header>
 
-    <section class="machine">
-      <div class="machine-frame">
+    <section class="board-wrap">
+      <canvas id="gameCanvas" width="600" height="900"></canvas>
 
-        <canvas id="gameCanvas" width="600" height="900">
-          Tu navegador no admite este juego.
-        </canvas>
+      <div id="startScreen" class="overlay">
+        <h1>NEXUS RAY</h1>
+        <p>PINBALL ARCADE</p>
+        <button id="startButton">JUGAR</button>
+      </div>
 
-        <div id="startScreen" class="game-screen">
-          <div class="screen-box">
-            <h2>NEXUS RAY</h2>
-            <p>CLASSIC PINBALL</p>
-            <button id="startButton">INICIAR JUEGO</button>
-          </div>
-        </div>
+      <div id="gameOver" class="overlay hidden">
+        <h1>FIN DEL JUEGO</h1>
+        <p>PUNTUACIÓN: <strong id="finalScore">0</strong></p>
+        <button id="restartButton">VOLVER A JUGAR</button>
+      </div>
 
-        <div id="gameOver" class="game-screen" hidden>
-          <div class="screen-box">
-            <h2>FIN DEL JUEGO</h2>
-            <p id="finalScore">PUNTUACIÓN: 0</p>
-            <button id="restartButton">VOLVER A JUGAR</button>
-          </div>
-        </div>
-
-        <div id="stuckPrompt" class="stuck-prompt" hidden>
-          <button id="rescueButton">RECUPERAR BOLITA · 1 VIDA</button>
-        </div>
-
+      <div id="stuckPrompt" class="stuck-prompt hidden">
+        <span>PELOTA ATASCADA</span>
+        <button id="rescueButton">USAR OTRA BOLA</button>
       </div>
     </section>
 
     <footer class="controls">
-      <button id="leftFlipper" class="flipper-button">◀</button>
+      <button id="leftFlipper" class="control-button">◀</button>
       <button id="launchButton" class="launch-button">LANZAR</button>
-      <button id="rightFlipper" class="flipper-button">▶</button>
+      <button id="rightFlipper" class="control-button">▶</button>
     </footer>
-
-    <p class="instructions">
-      Mantené presionadas las paletas para devolver la pelota.
-    </p>
-
   </main>
 
   <script src="game.js"></script>
