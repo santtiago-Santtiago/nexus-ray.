@@ -4,37 +4,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#0b1721">
-  <title>NEXUS RAY - Space Pinball</title>
+  <meta name="theme-color" content="#10101b">
+  <title>NEXUS RAY - Classic Pinball</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="game">
-    <header class="topbar">
+
+  <main id="gameContainer">
+
+    <header class="top-bar">
       <div class="brand">
+        <span class="brand-light"></span>
         <h1>NEXUS RAY</h1>
-        <p>SPACE PINBALL</p>
       </div>
 
       <div class="score-panel">
         <span>PUNTUACIÓN</span>
-        <strong id="score">000000</strong>
+        <strong id="score">0</strong>
       </div>
     </header>
 
-    <section id="arena">
-      <canvas id="gameCanvas" width="600" height="900"></canvas>
+    <section class="machine">
+      <div class="machine-frame">
+        <canvas id="gameCanvas" width="600" height="900">
+          Tu navegador no admite este juego.
+        </canvas>
 
-      <div id="startScreen" class="overlay">
-        <h2>NEXUS RAY</h2>
-        <p>LA MISIÓN COMIENZA</p>
-        <button id="startButton">INICIAR PARTIDA</button>
-      </div>
+        <div id="startScreen" class="game-screen">
+          <div class="screen-box">
+            <h2>NEXUS RAY</h2>
+            <p>CLASSIC PINBALL</p>
+            <button id="startButton">INICIAR JUEGO</button>
+          </div>
+        </div>
 
-      <div id="gameOver" class="overlay" hidden>
-        <h2>FIN DE PARTIDA</h2>
-        <p id="finalScore">PUNTUACIÓN: 0</p>
-        <button id="restartButton">VOLVER A JUGAR</button>
+        <div id="gameOver" class="game-screen" hidden>
+          <div class="screen-box">
+            <h2>FIN DEL JUEGO</h2>
+            <p id="finalScore">PUNTUACIÓN: 0</p>
+            <button id="restartButton">VOLVER A JUGAR</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -44,10 +54,12 @@
       <button id="rightFlipper" class="flipper-button">▶</button>
     </footer>
 
-    <p class="hint">MANTENÉ PRESIONADAS LAS PALETAS PARA GOLPEAR LA BOLITA</p>
+    <p class="instructions">
+      Mantené presionadas las paletas para devolver la pelota.
+    </p>
+
   </main>
 
   <script src="game.js"></script>
 </body>
 </html>
-
