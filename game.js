@@ -653,20 +653,18 @@ function startLaunchExit() {
   if (launchExitStarted) return;
 
   launchExitStarted = true;
+  launchTransitionFrames = 0;
 
-  // Transición más larga para evitar saltos bruscos.
-  launchTransitionFrames = 24;
-
-  launchTransitionStart.x = ball.x;
-  launchTransitionStart.y = ball.y;
-
-  ball.vx = 0;
-  ball.vy = 0;
   ball.trail = [];
+
+  // La bolita sale hacia la mesa
+  ball.vx = -3.5;
+  ball.vy = -1.5;
 }
 
 function updateLaunchTransition() {
-  if (launchTransitionFrames <= 0) return false;
+  return false;
+}
 
   const total = 24;
   const elapsed = total - launchTransitionFrames + 1;
@@ -713,16 +711,11 @@ function keepBallInLaunchLane() {
 
   if (launchExitStarted) return false;
 
-  // No devolver la pelota al resorte automáticamente.
-  // Si baja por el carril, continúa con su física.
-
   if (ball.y > LAUNCH_LANE_BOTTOM + 25) {
     loseBall();
     return true;
   }
 
-  // La salida se activa cuando la pelota llega
-  // a la parte superior del carril.
   if (
     ball.vy < 0 &&
     ball.y <= 190 &&
@@ -730,7 +723,7 @@ function keepBallInLaunchLane() {
     ball.x <= 580
   ) {
     startLaunchExit();
-    return true;
+    return false;
   }
 
   return false;
@@ -763,16 +756,11 @@ function update() {
   // Durante la transición se controla únicamente
   // la salida hacia el interior de la mesa.
   if (launchTransitionFrames > 0) {
-    updateLaunchTransition();
-
-    ball.trail.push({ x: ball.x, y: ball.y });
-
-    if (ball.trail.length > 12) {
-      ball.trail.shift();
-    }
-
-    return;
-  }
+  updateLaunchTransition();
+  ball.trail.push({ x: ball.x, y: ball.y });
+  if (ball.trail.length > 12) ball.trail.shift();
+  return;
+}
 
   ball.vy += GRAVITY;
 
