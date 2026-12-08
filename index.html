@@ -4,46 +4,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#10101b">
   <title>NEXUS RAY</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-
   <main class="game-container">
-
     <header class="top-bar">
       <div class="brand">NEXUS <span>RAY</span></div>
-
       <div class="score-panel">
         <small>PUNTUACIÓN</small>
         <strong id="score">0</strong>
         <small>VIDAS: <b id="lives">3</b></small>
       </div>
-
       <button id="soundButton" class="sound-button">🔊</button>
     </header>
 
     <section class="board-container">
-
       <canvas id="gameCanvas" width="600" height="900"></canvas>
 
       <div id="startScreen" class="overlay">
         <div class="menu-box">
           <h1>NEXUS <span>RAY</span></h1>
           <p>PINBALL ARCADE</p>
-
-          <button
-            id="startButton"
-            type="button"
-            onclick="if(typeof startGame === 'function'){startGame();}else{document.getElementById('startError').style.display='block';}">
-            JUGAR
-          </button>
-
+          <button id="startButton" type="button">JUGAR</button>
           <small>Prepará tus reflejos</small>
-          <small id="startError" style="display:none;color:#ff7777;margin-top:12px;">
-            No se pudo cargar el motor del juego.
-          </small>
         </div>
       </div>
 
@@ -60,7 +44,6 @@
         <p>¿La pelota quedó trabada?</p>
         <button id="rescueButton" type="button">USAR OTRA BOLA</button>
       </div>
-
     </section>
 
     <footer class="controls">
@@ -68,10 +51,8 @@
       <button id="launchButton" class="launch-button" type="button">LANZAR</button>
       <button id="rightFlipper" class="flipper-button" type="button">▶</button>
     </footer>
-
   </main>
 
-  <script src="game.js?v=2"></script>
-
+  <script src="game.js?v=3"></script>
 </body>
 </html>
