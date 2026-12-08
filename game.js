@@ -5,6 +5,21 @@ const ctx = canvas.getContext("2d");
 const W = 600;
 const H = 900;
 
+// IMAGEN PRINCIPAL DEL TABLERO
+const boardImage = new Image();
+boardImage.src = "file_00000000c2e8820ea4d89b1a88f46145.png";
+
+let boardImageLoaded = false;
+
+boardImage.onload = () => {
+  boardImageLoaded = true;
+  draw();
+};
+
+boardImage.onerror = () => {
+  console.error("No se pudo cargar la imagen del tablero");
+};
+
 const scoreElement = document.getElementById("score");
 const livesElement = document.getElementById("lives");
 
@@ -24,22 +39,24 @@ let score = 0;
 let lives = 3;
 let soundEnabled = true;
 let audioContext = null;
+
 let leftPressed = false;
 let rightPressed = false;
+
 let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
 let launchProgress = 0;
 
 const ball = {
-  x:570,
-  y:770,
-  vx:0,
-  vy:0,
-  r:10,
-  launched:false,
-  inLaunchLane:false,
-  trail:[]
+  x: 570,
+  y: 770,
+  vx: 0,
+  vy: 0,
+  r: 10,
+  launched: false,
+  inLaunchLane: false,
+  trail: []
 };
 
 const bumpers = [
@@ -58,31 +75,30 @@ const targets = [
   {x:285,y:545,w:70,h:18,hit:false}
 ];
 
-// Paredes principales
+// PAREDES FÍSICAS
 const walls = [
   [{x:45,y:70},{x:45,y:760}],
   [{x:45,y:760},{x:85,y:830}],
   [{x:45,y:70},{x:495,y:45}],
 
-  // Entrada derecha
   [{x:495,y:45},{x:520,y:90}],
   [{x:545,y:350},{x:535,y:510}],
   [{x:535,y:510},{x:500,y:680}],
   [{x:500,y:680},{x:450,y:800}],
 
-  // Rampas interiores
   [{x:85,y:150},{x:220,y:100}],
   [{x:220,y:100},{x:335,y:125}],
   [{x:335,y:125},{x:455,y:95}],
+
   [{x:80,y:350},{x:130,y:310}],
   [{x:130,y:310},{x:190,y:335}],
   [{x:390,y:335},{x:460,y:310}],
   [{x:460,y:310},{x:505,y:350}],
+
   [{x:80,y:590},{x:145,y:630}],
   [{x:455,y:630},{x:515,y:585}]
 ];
 
-// Laterales del carril de lanzamiento
 const extraCollisionWalls = [
   [{x:552,y:810},{x:552,y:250}],
   [{x:552,y:250},{x:550,y:205}],
@@ -95,7 +111,6 @@ const extraCollisionWalls = [
   [{x:550,y:105},{x:490,y:85}]
 ];
 
-// Crea segmentos físicos siguiendo una curva
 function makeCurveWalls(p0,p1,p2,steps=18) {
   const segments = [];
   let previous = p0;
@@ -116,7 +131,6 @@ function makeCurveWalls(p0,p1,p2,steps=18) {
   return segments;
 }
 
-// Curvas inferiores: guían la bolita hacia las paletas
 const leftBottomCurve = {
   start:{x:45,y:650},
   control:{x:75,y:755},
@@ -188,7 +202,7 @@ function playTone(frequency,duration,type="sine",volume=0.04) {
       )();
     }
 
-    if (audioContext.state === "suspended") {
+    if (audioContext.state==="suspended") {
       audioContext.resume();
     }
 
@@ -349,7 +363,7 @@ restartButton.addEventListener("click",startGame);
 launchButton.addEventListener("click",launchBall);
 rescueButton.addEventListener("click",rescueBall);
 
-// Controles táctiles
+// CONTROLES TÁCTILES
 const leftButton = document.getElementById("leftFlipper");
 const rightButton = document.getElementById("rightFlipper");
 
@@ -410,25 +424,7 @@ window.addEventListener("keyup",e => {
   }
 });
 
-function distanceToSegment(px,py,ax,ay,bx,by) {
-  const dx = bx-ax;
-  const dy = by-ay;
-  const lengthSq = dx*dx+dy*dy;
-
-  if (lengthSq===0) {
-    return Math.hypot(px-ax,py-ay);
-  }
-
-  let t = ((px-ax)*dx+(py-ay)*dy)/lengthSq;
-  t = Math.max(0,Math.min(1,t));
-
-  const x = ax+t*dx;
-  const y = ay+t*dy;
-
-  return Math.hypot(px-x,py-y);
-}
-
-// Colisiones contra paredes
+// COLISIONES
 function collideWall(a,b) {
   const dx = b.x-a.x;
   const dy = b.y-a.y;
@@ -523,16 +519,13 @@ function collideTargets() {
   });
 }
 
-// Lanzamiento guiado hacia la abertura turquesa
+// LANZAMIENTO
 function updateLaunchLane() {
   launchProgress += 0.025;
 
-  if (launchProgress>1) {
-    launchProgress = 1;
-  }
+  if (launchProgress>1) launchProgress = 1;
 
   const t = launchProgress;
-
   const curve = Math.max(0,Math.min(1,(t-0.78)/0.22));
   const smoothCurve = curve*curve*(3-2*curve);
 
@@ -580,7 +573,6 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 }
 
-// Colisión sólida de las paletas
 function collideFlipper(flipper) {
   const p = getFlipperPoints(flipper);
 
@@ -620,18 +612,11 @@ function collideFlipper(flipper) {
     ny /= distance;
   }
 
-  if (ny>0) {
-    nx = -nx;
-    ny = -ny;
-  }
-
-  // Evita que la bolita atraviese la paleta
   ball.x = closestX+nx*(collisionDistance+0.5);
   ball.y = closestY+ny*(collisionDistance+0.5);
 
   const dot = ball.vx*nx+ball.vy*ny;
 
-  // Si la paleta está quieta, bloquea la bolita
   if (!flipper.active) {
     if (dot<0) {
       ball.vx -= 1.25*dot*nx;
@@ -642,7 +627,6 @@ function collideFlipper(flipper) {
     return;
   }
 
-  // Un solo golpe por contacto
   if (flipper.contactLock) return;
 
   flipper.contactLock = true;
@@ -662,6 +646,7 @@ function collideFlipper(flipper) {
   soundEffect("flipper");
 }
 
+// ACTUALIZACIÓN DEL JUEGO
 function update() {
   if (!playing) return;
 
@@ -697,7 +682,6 @@ function update() {
         });
       }
 
-      // Revisar paletas en cada paso de movimiento
       collideFlipper(flippers.left);
       collideFlipper(flippers.right);
     }
@@ -715,7 +699,6 @@ function update() {
     ball.trail.shift();
   }
 
-  // Única zona de pérdida: hueco central
   if (ball.y>825 && ball.x>230 && ball.x<370) {
     loseBall();
     return;
@@ -744,256 +727,7 @@ function update() {
   }
 }
 
-// Dibujo del tablero
-function drawBackground() {
-  const gradient = ctx.createLinearGradient(0,0,0,H);
-
-  gradient.addColorStop(0,"#17243a");
-  gradient.addColorStop(0.5,"#101b2e");
-  gradient.addColorStop(1,"#090e1d");
-
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0,0,W,H);
-
-  for (let i=0;i<16;i++) {
-    const x = 65+(i%4)*145;
-    const y = 120+Math.floor(i/4)*180;
-
-    ctx.beginPath();
-    ctx.arc(x,y,2,0,Math.PI*2);
-    ctx.fillStyle = "rgba(224,190,116,0.18)";
-    ctx.fill();
-  }
-
-  ctx.strokeStyle = "rgba(218,180,105,0.15)";
-  ctx.lineWidth = 2;
-
-  ctx.beginPath();
-  ctx.roundRect(55,55,490,790,20);
-  ctx.stroke();
-}
-
-function drawWalls() {
-  ctx.lineCap = "round";
-
-  walls.forEach(wall => {
-    ctx.beginPath();
-    ctx.moveTo(wall[0].x,wall[0].y);
-    ctx.lineTo(wall[1].x,wall[1].y);
-
-    ctx.strokeStyle = "#d5a95e";
-    ctx.lineWidth = 8;
-    ctx.stroke();
-
-    ctx.strokeStyle = "#fff0bd";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  });
-
-  // Carril interior curvo
-  ctx.beginPath();
-  ctx.moveTo(552,810);
-  ctx.lineTo(552,250);
-  ctx.quadraticCurveTo(550,205,520,175);
-  ctx.quadraticCurveTo(500,155,485,150);
-
-  ctx.strokeStyle = "#d6ad63";
-  ctx.lineWidth = 9;
-  ctx.stroke();
-
-  // Carril exterior
-  ctx.beginPath();
-  ctx.moveTo(590,810);
-  ctx.lineTo(590,230);
-  ctx.quadraticCurveTo(590,130,550,105);
-  ctx.quadraticCurveTo(520,85,490,85);
-
-  ctx.strokeStyle = "#d6ad63";
-  ctx.lineWidth = 9;
-  ctx.stroke();
-
-  // Entrada turquesa
-  ctx.beginPath();
-  ctx.moveTo(520,260);
-  ctx.lineTo(520,180);
-
-  ctx.strokeStyle = "#63d6d4";
-  ctx.lineWidth = 4;
-  ctx.shadowColor = "#63d6d4";
-  ctx.shadowBlur = 14;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  // Curva inferior izquierda
-  ctx.beginPath();
-  ctx.moveTo(
-    leftBottomCurve.start.x,
-    leftBottomCurve.start.y
-  );
-
-  ctx.quadraticCurveTo(
-    leftBottomCurve.control.x,
-    leftBottomCurve.control.y,
-    leftBottomCurve.end.x,
-    leftBottomCurve.end.y
-  );
-
-  ctx.strokeStyle = "#d5a95e";
-  ctx.lineWidth = 9;
-  ctx.stroke();
-
-  // Curva inferior derecha
-  ctx.beginPath();
-  ctx.moveTo(
-    rightBottomCurve.start.x,
-    rightBottomCurve.start.y
-  );
-
-  ctx.quadraticCurveTo(
-    rightBottomCurve.control.x,
-    rightBottomCurve.control.y,
-    rightBottomCurve.end.x,
-    rightBottomCurve.end.y
-  );
-
-  ctx.strokeStyle = "#d5a95e";
-  ctx.lineWidth = 9;
-  ctx.stroke();
-}
-
-function drawBumpers() {
-  bumpers.forEach(bumper => {
-    const glow = ctx.createRadialGradient(
-      bumper.x,bumper.y,4,
-      bumper.x,bumper.y,bumper.r+15
-    );
-
-    glow.addColorStop(0,bumper.color);
-    glow.addColorStop(1,"rgba(0,0,0,0)");
-
-    ctx.beginPath();
-    ctx.arc(bumper.x,bumper.y,bumper.r+15,0,Math.PI*2);
-    ctx.fillStyle = glow;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(bumper.x,bumper.y,bumper.r,0,Math.PI*2);
-    ctx.fillStyle = "#202b40";
-    ctx.fill();
-
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = bumper.color;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(bumper.x,bumper.y,bumper.r-10,0,Math.PI*2);
-    ctx.fillStyle = bumper.color;
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 17px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("✦",bumper.x,bumper.y);
-  });
-}
-
-function drawTargets() {
-  targets.forEach(target => {
-    ctx.fillStyle = target.hit ? "#45515e" : "#c99c4d";
-    ctx.fillRect(target.x,target.y,target.w,target.h);
-
-    ctx.strokeStyle = target.hit ? "#71808c" : "#fff0bd";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(target.x,target.y,target.w,target.h);
-
-    ctx.fillStyle = "#202333";
-    ctx.font = "bold 12px Arial";
-    ctx.textAlign = "center";
-
-    ctx.fillText(
-      target.hit ? "✓" : "★",
-      target.x+target.w/2,
-      target.y+13
-    );
-  });
-}
-
-function drawFlipper(flipper) {
-  const p = getFlipperPoints(flipper);
-
-  ctx.lineCap = "round";
-
-  ctx.beginPath();
-  ctx.moveTo(p.x1,p.y1);
-  ctx.lineTo(p.x2,p.y2);
-
-  ctx.strokeStyle = "#080b14";
-  ctx.lineWidth = 25;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(p.x1,p.y1);
-  ctx.lineTo(p.x2,p.y2);
-
-  ctx.strokeStyle = flipper.active ? "#fff0a5" : "#d7aa57";
-  ctx.lineWidth = 17;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(p.x1,p.y1,13,0,Math.PI*2);
-  ctx.fillStyle = "#f0d28b";
-  ctx.fill();
-}
-
-function drawFlippers() {
-  drawFlipper(flippers.left);
-  drawFlipper(flippers.right);
-}
-
-function drawSpring() {
-  const baseY = 830;
-  const compression = springCompression*28;
-
-  ctx.beginPath();
-
-  for (let i=0;i<=10;i++) {
-    const y = baseY+i*5-compression;
-    const x = 571+(i%2===0 ? -9 : 9);
-
-    if (i===0) ctx.moveTo(x,y);
-    else ctx.lineTo(x,y);
-  }
-
-  ctx.strokeStyle = "#e4c16e";
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(571,887,13,0,Math.PI*2);
-  ctx.fillStyle = "#a87935";
-  ctx.fill();
-  ctx.strokeStyle = "#f5d78f";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-}
-
-function drawLaunchLane() {
-  ctx.save();
-
-  ctx.fillStyle = "rgba(5,10,23,0.85)";
-  ctx.fillRect(552,85,38,725);
-
-  ctx.fillStyle = "#d5ad67";
-  ctx.font = "bold 12px Arial";
-  ctx.textAlign = "center";
-  ctx.fillText("LAUNCH",570,310);
-
-  drawSpring();
-
-  ctx.restore();
-}
-
+// DIBUJO DE LA PELOTA
 function drawBall() {
   ball.trail.forEach((point,index) => {
     ctx.beginPath();
@@ -1028,15 +762,27 @@ function drawBall() {
   ctx.stroke();
 }
 
+// TABLERO VISUAL
+function drawBackground() {
+  ctx.fillStyle = "#080d20";
+  ctx.fillRect(0,0,W,H);
+
+  if (boardImageLoaded) {
+    ctx.drawImage(boardImage,0,0,W,H);
+  } else {
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("CARGANDO NEXUS RAY...",W/2,H/2);
+  }
+}
+
 function draw() {
   ctx.clearRect(0,0,W,H);
 
   drawBackground();
-  drawLaunchLane();
-  drawWalls();
-  drawTargets();
-  drawBumpers();
-  drawFlippers();
+
+  // La pelota se dibuja sobre la imagen
   drawBall();
 }
 
@@ -1047,8 +793,9 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-// Estado inicial
+// ESTADO INICIAL
 playing = false;
+
 startScreen.classList.remove("hidden");
 gameOverScreen.classList.add("hidden");
 stuckPrompt.classList.add("hidden");
