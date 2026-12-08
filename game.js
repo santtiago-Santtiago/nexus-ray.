@@ -629,13 +629,13 @@ function draw() {
   }
 }
 
-/* Bucle optimizado y corregido */
+/* Bucle optimizado a 60 FPS */
 let lastTime = null;
 let accumulator = 0;
 let lastDraw = 0;
 
 const STEP = 1000 / 60;
-const DRAW_INTERVAL = 1000 / 30;
+const DRAW_INTERVAL = 1000 / 60;
 
 function gameLoop(timestamp) {
   if (lastTime === null) {
@@ -723,8 +723,7 @@ window.addEventListener("keyup", e => {
   if (e.code === "ArrowRight" || e.code === "KeyD") rightPressed = false;
 });
 
-/* Iniciar correctamente: no llamar gameLoop() directamente */
+/* Iniciar correctamente */
 resetBall();
 draw();
 requestAnimationFrame(gameLoop);
-
