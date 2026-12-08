@@ -5,7 +5,7 @@ const ctx = canvas.getContext("2d");
 const W = 600;
 const H = 900;
 
-// IMAGEN PRINCIPAL DEL TABLERO
+// IMAGEN DEL TABLERO
 const boardImage = new Image();
 boardImage.src = "file_00000000c2e8820ea4d89b1a88f46145.png";
 
@@ -20,6 +20,7 @@ boardImage.onerror = () => {
   console.error("No se pudo cargar la imagen del tablero");
 };
 
+// ELEMENTOS DE INTERFAZ
 const scoreElement = document.getElementById("score");
 const livesElement = document.getElementById("lives");
 
@@ -48,6 +49,7 @@ let stuckFrames = 0;
 let rescueShown = false;
 let launchProgress = 0;
 
+// PELOTA
 const ball = {
   x: 570,
   y: 770,
@@ -59,12 +61,13 @@ const ball = {
   trail: []
 };
 
+// OBSTÁCULOS
 const bumpers = [
-  {x:180,y:190,r:32,color:"#d5a94e",points:100},
-  {x:390,y:190,r:32,color:"#4bd3c8",points:100},
-  {x:285,y:330,r:38,color:"#c56a9b",points:150},
-  {x:155,y:470,r:27,color:"#66a8df",points:100},
-  {x:420,y:470,r:27,color:"#d5a94e",points:100}
+  {x:180,y:190,r:32,points:100},
+  {x:390,y:190,r:32,points:100},
+  {x:285,y:330,r:38,points:150},
+  {x:155,y:470,r:27,points:100},
+  {x:420,y:470,r:27,points:100}
 ];
 
 const targets = [
@@ -80,21 +83,17 @@ const walls = [
   [{x:45,y:70},{x:45,y:760}],
   [{x:45,y:760},{x:85,y:830}],
   [{x:45,y:70},{x:495,y:45}],
-
   [{x:495,y:45},{x:520,y:90}],
   [{x:545,y:350},{x:535,y:510}],
   [{x:535,y:510},{x:500,y:680}],
   [{x:500,y:680},{x:450,y:800}],
-
   [{x:85,y:150},{x:220,y:100}],
   [{x:220,y:100},{x:335,y:125}],
   [{x:335,y:125},{x:455,y:95}],
-
   [{x:80,y:350},{x:130,y:310}],
   [{x:130,y:310},{x:190,y:335}],
   [{x:390,y:335},{x:460,y:310}],
   [{x:460,y:310},{x:505,y:350}],
-
   [{x:80,y:590},{x:145,y:630}],
   [{x:455,y:630},{x:515,y:585}]
 ];
@@ -104,7 +103,6 @@ const extraCollisionWalls = [
   [{x:552,y:250},{x:550,y:205}],
   [{x:550,y:205},{x:520,y:175}],
   [{x:520,y:175},{x:485,y:150}],
-
   [{x:590,y:810},{x:590,y:230}],
   [{x:590,y:230},{x:590,y:130}],
   [{x:590,y:130},{x:550,y:105}],
@@ -164,6 +162,7 @@ const collisionWalls = [
   ...bottomCollisionWalls
 ];
 
+// PALETAS
 const flippers = {
   left:{
     x:205,
@@ -183,6 +182,7 @@ const flippers = {
   }
 };
 
+// PUNTUACIÓN
 function updateScore(amount) {
   score += amount;
   scoreElement.textContent = score;
@@ -192,6 +192,7 @@ function updateLives() {
   livesElement.textContent = lives;
 }
 
+// SONIDO
 function playTone(frequency,duration,type="sine",volume=0.04) {
   if (!soundEnabled) return;
 
@@ -256,9 +257,11 @@ function soundEffect(kind) {
 soundButton.addEventListener("click",() => {
   soundEnabled = !soundEnabled;
   soundButton.textContent = soundEnabled ? "🔊" : "🔇";
+
   if (soundEnabled) playTone(500,0.1);
 });
 
+// REINICIO
 function resetBall() {
   ball.x = 570;
   ball.y = 770;
@@ -326,6 +329,7 @@ function loseBall() {
   }
 }
 
+// LANZAMIENTO
 function launchBall() {
   if (!playing || ball.launched) return;
 
@@ -415,16 +419,11 @@ window.addEventListener("keydown",e => {
 });
 
 window.addEventListener("keyup",e => {
-  if (e.key==="ArrowLeft" || e.key==="a") {
-    leftPressed = false;
-  }
-
-  if (e.key==="ArrowRight" || e.key==="d") {
-    rightPressed = false;
-  }
+  if (e.key==="ArrowLeft" || e.key==="a") leftPressed = false;
+  if (e.key==="ArrowRight" || e.key==="d") rightPressed = false;
 });
 
-// COLISIONES
+// COLISIÓN CON PAREDES
 function collideWall(a,b) {
   const dx = b.x-a.x;
   const dy = b.y-a.y;
@@ -472,6 +471,7 @@ function collideWall(a,b) {
   ball.y = closestY+ny*(collisionRadius+0.5);
 }
 
+// BUMPERS
 function collideBumpers() {
   bumpers.forEach(bumper => {
     const dx = ball.x-bumper.x;
@@ -499,6 +499,7 @@ function collideBumpers() {
   });
 }
 
+// OBJETIVOS
 function collideTargets() {
   targets.forEach(target => {
     if (target.hit) return;
@@ -519,7 +520,7 @@ function collideTargets() {
   });
 }
 
-// LANZAMIENTO
+// CARRIL DE LANZAMIENTO
 function updateLaunchLane() {
   launchProgress += 0.025;
 
@@ -547,6 +548,7 @@ function updateLaunchLane() {
   }
 }
 
+// GEOMETRÍA DE PALETAS
 function getFlipperPoints(flipper) {
   return {
     x1:flipper.x,
@@ -556,6 +558,7 @@ function getFlipperPoints(flipper) {
   };
 }
 
+// MOVIMIENTO DE PALETAS
 function updateFlippers() {
   const leftTarget = leftPressed ? -0.45 : 0.25;
 
@@ -573,6 +576,7 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 }
 
+// COLISIÓN CON PALETAS
 function collideFlipper(flipper) {
   const p = getFlipperPoints(flipper);
 
@@ -762,7 +766,37 @@ function drawBall() {
   ctx.stroke();
 }
 
-// TABLERO VISUAL
+// DIBUJO DE PALETAS
+function drawFlipper(flipper) {
+  const p = getFlipperPoints(flipper);
+
+  ctx.save();
+
+  ctx.lineCap = "round";
+  ctx.lineWidth = 17;
+
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = "#00cfff";
+
+  const gradient = ctx.createLinearGradient(
+    p.x1,p.y1,p.x2,p.y2
+  );
+
+  gradient.addColorStop(0,"#fff0b0");
+  gradient.addColorStop(0.5,"#e6b84d");
+  gradient.addColorStop(1,"#fff8dc");
+
+  ctx.strokeStyle = gradient;
+
+  ctx.beginPath();
+  ctx.moveTo(p.x1,p.y1);
+  ctx.lineTo(p.x2,p.y2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// FONDO
 function drawBackground() {
   ctx.fillStyle = "#080d20";
   ctx.fillRect(0,0,W,H);
@@ -777,15 +811,19 @@ function drawBackground() {
   }
 }
 
+// DIBUJO GENERAL
 function draw() {
   ctx.clearRect(0,0,W,H);
 
   drawBackground();
 
-  // La pelota se dibuja sobre la imagen
+  drawFlipper(flippers.left);
+  drawFlipper(flippers.right);
+
   drawBall();
 }
 
+// BUCLE PRINCIPAL
 function gameLoop() {
   update();
   draw();
@@ -793,7 +831,7 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-// ESTADO INICIAL
+// INICIO
 playing = false;
 
 startScreen.classList.remove("hidden");
