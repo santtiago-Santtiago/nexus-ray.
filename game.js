@@ -666,41 +666,8 @@ function updateLaunchTransition() {
   return false;
 }
 
-  const total = 24;
-  const elapsed = total - launchTransitionFrames + 1;
-
-  const t = elapsed / total;
-  const smooth = t * t * (3 - 2 * t);
-
-  // Trayectoria progresiva hacia el interior de la mesa.
-  const targetX = 500;
-  const targetY = 170;
-
-  ball.x =
-    launchTransitionStart.x +
-    (targetX - launchTransitionStart.x) * smooth;
-
-  ball.y =
-    launchTransitionStart.y +
-    (targetY - launchTransitionStart.y) * smooth;
-
-  ball.vx = 0;
-  ball.vy = 0;
-
-  launchTransitionFrames--;
-
-  if (launchTransitionFrames <= 0) {
-    ball.x = targetX;
-    ball.y = targetY;
-
-    ball.vx = -2.5;
-    ball.vy = 3.5;
-
-    ball.trail = [];
-  }
-
-  return true;
-}
+// ==========================================
+// CONTROL DEL CARRIL
 
 // ==========================================
 // CONTROL DEL CARRIL
