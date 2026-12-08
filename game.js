@@ -1,11 +1,16 @@
 
+"use strict";
+
+// ==========================================
+// NEXUS RAY - MOTOR PRINCIPAL
+// ==========================================
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const W = 600;
 const H = 900;
 
-// IMAGEN DEL TABLERO
 const boardImage = new Image();
 boardImage.src = "file_00000000c2e8820ea4d89b1a88f46145.png";
 
@@ -17,13 +22,12 @@ boardImage.onload = () => {
 };
 
 boardImage.onerror = () => {
-  console.error("No se pudo cargar la imagen del tablero");
+  console.error("No se pudo cargar la imagen de NEXUS RAY");
 };
 
-// ELEMENTOS DE INTERFAZ
+// INTERFAZ
 const scoreElement = document.getElementById("score");
 const livesElement = document.getElementById("lives");
-
 const startScreen = document.getElementById("startScreen");
 const gameOverScreen = document.getElementById("gameOver");
 const stuckPrompt = document.getElementById("stuckPrompt");
@@ -34,7 +38,10 @@ const restartButton = document.getElementById("restartButton");
 const launchButton = document.getElementById("launchButton");
 const rescueButton = document.getElementById("rescueButton");
 const soundButton = document.getElementById("soundButton");
+const leftButton = document.getElementById("leftFlipper");
+const rightButton = document.getElementById("rightFlipper");
 
+// ESTADO
 let playing = false;
 let score = 0;
 let lives = 3;
@@ -43,11 +50,15 @@ let audioContext = null;
 
 let leftPressed = false;
 let rightPressed = false;
+let launchPressed = false;
 
 let springCompression = 0;
 let stuckFrames = 0;
 let rescueShown = false;
-let launchProgress = 0;
+
+const GRAVITY = 0.19;
+const WALL_BOUNCE = 0.86;
+const MAX_BALL_SPEED = 23;
 
 // PELOTA
 const ball = {
@@ -61,13 +72,20 @@ const ball = {
   trail: []
 };
 
-// OBSTÁCULOS
+// ==========================================
+// ELEMENTOS Y BONUS
+// ==========================================
+
+// Estas coordenadas son configurables.
+// Se deben terminar de ajustar sobre la imagen
+// para que cada bonus coincida exactamente.
+
 const bumpers = [
-  {x:180,y:190,r:32,points:100},
-  {x:390,y:190,r:32,points:100},
-  {x:285,y:330,r:38,points:150},
-  {x:155,y:470,r:27,points:100},
-  {x:420,y:470,r:27,points:100}
+  {x:180,y:190,r:32,points:100,inside:false},
+  {x:390,y:190,r:32,points:100,inside:false},
+  {x:285,y:330,r:38,points:150,inside:false},
+  {x:155,y:470,r:27,points:100,inside:false},
+  {x:420,y:470,r:27,points:100,inside:false}
 ];
 
 const targets = [
@@ -78,7 +96,10 @@ const targets = [
   {x:285,y:545,w:70,h:18,hit:false}
 ];
 
-// PAREDES FÍSICAS
+// ==========================================
+// PAREDES
+// ==========================================
+
 const walls = [
   [{x:45,y:70},{x:45,y:760}],
   [{x:45,y:760},{x:85,y:830}],
@@ -98,19 +119,20 @@ const walls = [
   [{x:455,y:630},{x:515,y:585}]
 ];
 
-const extraCollisionWalls = [
+// Carril de lanzamiento
+const launchWalls = [
   [{x:552,y:810},{x:552,y:250}],
-  [{x:552,y:250},{x:550,y:205}],
-  [{x:550,y:205},{x:520,y:175}],
-  [{x:520,y:175},{x:485,y:150}],
   [{x:590,y:810},{x:590,y:230}],
   [{x:590,y:230},{x:590,y:130}],
   [{x:590,y:130},{x:550,y:105}],
-  [{x:550,y:105},{x:490,y:85}]
+  [{x:550,y:105},{x:490,y:85}],
+  [{x:552,y:250},{x:550,y:205}],
+  [{x:550,y:205},{x:520,y:175}],
+  [{x:520,y:175},{x:485,y:150}]
 ];
 
-function makeCurveWalls(p0,p1,p2,steps=18) {
-  const segments = [];
+function makeCurveWalls(p0,p1,p2,steps=25) {
+  const result = [];
   let previous = p0;
 
   for (let i=1;i<=steps;i++) {
@@ -122,77 +144,90 @@ function makeCurveWalls(p0,p1,p2,steps=18) {
       y:mt*mt*p0.y+2*mt*t*p1.y+t*t*p2.y
     };
 
-    segments.push([previous,current]);
+    result.push([previous,current]);
     previous = current;
   }
 
-  return segments;
+  return result;
 }
 
-const leftBottomCurve = {
-  start:{x:45,y:650},
-  control:{x:75,y:755},
-  end:{x:190,y:755}
-};
-
-const rightBottomCurve = {
-  start:{x:500,y:680},
-  control:{x:475,y:755},
-  end:{x:410,y:755}
-};
-
-const bottomCollisionWalls = [
+const bottomWalls = [
   ...makeCurveWalls(
-    leftBottomCurve.start,
-    leftBottomCurve.control,
-    leftBottomCurve.end,
-    30
+    {x:45,y:650},
+    {x:75,y:755},
+    {x:190,y:755}
   ),
   ...makeCurveWalls(
-    rightBottomCurve.start,
-    rightBottomCurve.control,
-    rightBottomCurve.end,
-    30
+    {x:500,y:680},
+    {x:475,y:755},
+    {x:410,y:755}
   )
 ];
 
 const collisionWalls = [
   ...walls,
-  ...extraCollisionWalls,
-  ...bottomCollisionWalls
+  ...launchWalls,
+  ...bottomWalls
 ];
 
+// ==========================================
 // PALETAS
+// ==========================================
+
 const flippers = {
-  left:{
+  left: {
     x:205,
     y:770,
     length:80,
     angle:0.25,
-    active:false,
-    contactLock:false
+    restAngle:0.25,
+    activeAngle:-0.55,
+    active:false
   },
-  right:{
+
+  right: {
     x:395,
     y:770,
     length:80,
     angle:Math.PI-0.25,
-    active:false,
-    contactLock:false
+    restAngle:Math.PI-0.25,
+    activeAngle:Math.PI+0.55,
+    active:false
   }
 };
 
-// PUNTUACIÓN
-function updateScore(amount) {
-  score += amount;
-  scoreElement.textContent = score;
+function getFlipperPoints(f) {
+  return {
+    x1:f.x,
+    y1:f.y,
+    x2:f.x+Math.cos(f.angle)*f.length,
+    y2:f.y+Math.sin(f.angle)*f.length
+  };
 }
 
-function updateLives() {
-  livesElement.textContent = lives;
+function updateFlippers() {
+  flippers.left.active = leftPressed;
+  flippers.right.active = rightPressed;
+
+  const leftTarget = leftPressed
+    ? flippers.left.activeAngle
+    : flippers.left.restAngle;
+
+  const rightTarget = rightPressed
+    ? flippers.right.activeAngle
+    : flippers.right.restAngle;
+
+  flippers.left.angle +=
+    (leftTarget-flippers.left.angle)*0.38;
+
+  flippers.right.angle +=
+    (rightTarget-flippers.right.angle)*0.38;
 }
 
+// ==========================================
 // SONIDO
+// ==========================================
+
 function playTone(frequency,duration,type="sine",volume=0.04) {
   if (!soundEnabled) return;
 
@@ -245,7 +280,7 @@ function soundEffect(kind) {
   }
 
   if (kind==="launch") {
-    playTone(90,0.25,"sawtooth",0.07);
+    playTone(100,0.3,"sawtooth",0.06);
     setTimeout(() => playTone(420,0.2),100);
   }
 
@@ -257,181 +292,149 @@ function soundEffect(kind) {
 soundButton.addEventListener("click",() => {
   soundEnabled = !soundEnabled;
   soundButton.textContent = soundEnabled ? "🔊" : "🔇";
-
   if (soundEnabled) playTone(500,0.1);
 });
 
-// REINICIO
-function resetBall() {
-  ball.x = 570;
-  ball.y = 770;
-  ball.vx = 0;
-  ball.vy = 0;
-  ball.launched = false;
-  ball.inLaunchLane = false;
-  ball.trail = [];
+// ==========================================
+// PUNTUACIÓN Y VIDAS
+// ==========================================
 
-  launchProgress = 0;
-  springCompression = 0;
-  stuckFrames = 0;
-  rescueShown = false;
-
-  flippers.left.contactLock = false;
-  flippers.right.contactLock = false;
-
-  leftPressed = false;
-  rightPressed = false;
-
-  stuckPrompt.classList.add("hidden");
+function updateScore(amount) {
+  score += amount;
+  scoreElement.textContent = score;
 }
 
-function startGame() {
-  score = 0;
-  lives = 3;
-
-  scoreElement.textContent = "0";
-  updateLives();
-
-  targets.forEach(target => target.hit=false);
-
-  playing = true;
-
-  startScreen.classList.add("hidden");
-  gameOverScreen.classList.add("hidden");
-  stuckPrompt.classList.add("hidden");
-
-  resetBall();
-  draw();
-
-  playTone(500,0.15);
+function updateLives() {
+  livesElement.textContent = lives;
 }
 
-function showGameOver() {
-  playing = false;
-  finalScore.textContent = score;
+// ==========================================
+// RESORTE: CARGA Y DISPARO
+// ==========================================
 
-  gameOverScreen.classList.remove("hidden");
-  stuckPrompt.classList.add("hidden");
+function startSpringCharge(e) {
+  if (e) e.preventDefault();
 
-  soundEffect("lose");
-}
-
-function loseBall() {
-  if (!playing) return;
-
-  lives--;
-  updateLives();
-
-  if (lives<=0) {
-    showGameOver();
-  } else {
-    resetBall();
-  }
-}
-
-// LANZAMIENTO
-function launchBall() {
   if (!playing || ball.launched) return;
+
+  launchPressed = true;
+}
+
+function releaseSpring(e) {
+  if (e) e.preventDefault();
+
+  if (!launchPressed) return;
+
+  launchPressed = false;
+
+  if (!playing || ball.launched) {
+    springCompression = 0;
+    return;
+  }
+
+  fireSpring();
+}
+
+function fireSpring() {
+  const power = springCompression;
+
+  // La pelota recibe fuerza según la compresión.
+  const launchForce = 8 + power * 15;
 
   ball.launched = true;
   ball.inLaunchLane = true;
 
-  ball.vx = 0;
-  ball.vy = 0;
+  ball.vx = -0.4;
+  ball.vy = -launchForce;
 
-  launchProgress = 0;
   ball.trail = [];
 
-  springCompression = 1;
+  springCompression = 0;
+  stuckFrames = 0;
+  rescueShown = false;
 
   stuckPrompt.classList.add("hidden");
 
   soundEffect("launch");
 }
 
-function rescueBall() {
-  if (!playing || !rescueShown) return;
+launchButton.addEventListener("pointerdown",startSpringCharge);
+launchButton.addEventListener("pointerup",releaseSpring);
+launchButton.addEventListener("pointercancel",releaseSpring);
+launchButton.addEventListener("lostpointercapture",releaseSpring);
 
-  lives--;
-  updateLives();
+window.addEventListener("pointerup",() => {
+  if (launchPressed) releaseSpring();
+});
 
-  if (lives<=0) {
-    showGameOver();
-  } else {
-    resetBall();
+// ==========================================
+// CONTROLES DE PALETAS
+// ==========================================
+
+function pressLeft(e) {
+  e.preventDefault();
+  leftPressed = true;
+
+  if (leftButton.setPointerCapture) {
+    leftButton.setPointerCapture(e.pointerId);
   }
 }
 
-startButton.addEventListener("click",startGame);
-restartButton.addEventListener("click",startGame);
-launchButton.addEventListener("click",launchBall);
-rescueButton.addEventListener("click",rescueBall);
-
-// CONTROLES TÁCTILES
-const leftButton = document.getElementById("leftFlipper");
-const rightButton = document.getElementById("rightFlipper");
-
-leftButton.addEventListener("pointerdown",e => {
-  e.preventDefault();
-  leftPressed = true;
-  leftButton.setPointerCapture(e.pointerId);
-});
-
-leftButton.addEventListener("pointerup",() => {
+function releaseLeft() {
   leftPressed = false;
-});
+}
 
-leftButton.addEventListener("pointerleave",() => {
-  leftPressed = false;
-});
-
-leftButton.addEventListener("pointercancel",() => {
-  leftPressed = false;
-});
-
-rightButton.addEventListener("pointerdown",e => {
+function pressRight(e) {
   e.preventDefault();
   rightPressed = true;
-  rightButton.setPointerCapture(e.pointerId);
-});
 
-rightButton.addEventListener("pointerup",() => {
-  rightPressed = false;
-});
+  if (rightButton.setPointerCapture) {
+    rightButton.setPointerCapture(e.pointerId);
+  }
+}
 
-rightButton.addEventListener("pointerleave",() => {
+function releaseRight() {
   rightPressed = false;
-});
+}
 
-rightButton.addEventListener("pointercancel",() => {
-  rightPressed = false;
-});
+leftButton.addEventListener("pointerdown",pressLeft);
+leftButton.addEventListener("pointerup",releaseLeft);
+leftButton.addEventListener("pointercancel",releaseLeft);
+leftButton.addEventListener("lostpointercapture",releaseLeft);
 
-window.addEventListener("pointerup",() => {
-  leftPressed = false;
-  rightPressed = false;
-});
+rightButton.addEventListener("pointerdown",pressRight);
+rightButton.addEventListener("pointerup",releaseRight);
+rightButton.addEventListener("pointercancel",releaseRight);
+rightButton.addEventListener("lostpointercapture",releaseRight);
 
 window.addEventListener("keydown",e => {
   if (e.key==="ArrowLeft" || e.key==="a") leftPressed = true;
   if (e.key==="ArrowRight" || e.key==="d") rightPressed = true;
-  if (e.code==="Space") launchBall();
+  if (e.code==="Space") startSpringCharge(e);
 });
 
 window.addEventListener("keyup",e => {
   if (e.key==="ArrowLeft" || e.key==="a") leftPressed = false;
   if (e.key==="ArrowRight" || e.key==="d") rightPressed = false;
+  if (e.code==="Space") releaseSpring(e);
 });
 
+// ==========================================
 // COLISIÓN CON PAREDES
+// ==========================================
+
 function collideWall(a,b) {
   const dx = b.x-a.x;
   const dy = b.y-a.y;
   const lengthSq = dx*dx+dy*dy;
 
-  if (lengthSq===0) return;
+  if (!lengthSq) return;
 
-  let t = ((ball.x-a.x)*dx+(ball.y-a.y)*dy)/lengthSq;
+  let t = (
+    (ball.x-a.x)*dx+
+    (ball.y-a.y)*dy
+  )/lengthSq;
+
   t = Math.max(0,Math.min(1,t));
 
   const closestX = a.x+t*dx;
@@ -441,19 +444,14 @@ function collideWall(a,b) {
   let ny = ball.y-closestY;
 
   const distance = Math.hypot(nx,ny);
-  const collisionRadius = ball.r+4;
+  const radius = ball.r+4;
 
-  if (distance>=collisionRadius) return;
+  if (distance>=radius) return;
 
   if (distance<0.001) {
     const length = Math.sqrt(lengthSq);
     nx = -dy/length;
     ny = dx/length;
-
-    if (ball.vx*nx+ball.vy*ny>0) {
-      nx = -nx;
-      ny = -ny;
-    }
   } else {
     nx /= distance;
     ny /= distance;
@@ -462,57 +460,71 @@ function collideWall(a,b) {
   const dot = ball.vx*nx+ball.vy*ny;
 
   if (dot<0) {
-    const restitution = 0.88;
-    ball.vx -= (1+restitution)*dot*nx;
-    ball.vy -= (1+restitution)*dot*ny;
+    ball.vx -= (1+WALL_BOUNCE)*dot*nx;
+    ball.vy -= (1+WALL_BOUNCE)*dot*ny;
   }
 
-  ball.x = closestX+nx*(collisionRadius+0.5);
-  ball.y = closestY+ny*(collisionRadius+0.5);
+  ball.x = closestX+nx*(radius+0.5);
+  ball.y = closestY+ny*(radius+0.5);
 }
 
-// BUMPERS
+// ==========================================
+// COLISIÓN CON BUMPERS
+// ==========================================
+
 function collideBumpers() {
-  bumpers.forEach(bumper => {
-    const dx = ball.x-bumper.x;
-    const dy = ball.y-bumper.y;
+  bumpers.forEach(b => {
+    const dx = ball.x-b.x;
+    const dy = ball.y-b.y;
     const distance = Math.hypot(dx,dy);
-    const minimum = ball.r+bumper.r;
+    const minimum = ball.r+b.r;
 
     if (distance<minimum && distance>0) {
       const nx = dx/distance;
       const ny = dy/distance;
-      const dot = ball.vx*nx+ball.vy*ny;
 
-      ball.vx -= 2*dot*nx;
-      ball.vy -= 2*dot*ny;
+      if (!b.inside) {
+        const dot = ball.vx*nx+ball.vy*ny;
 
-      ball.vx += nx*5;
-      ball.vy += ny*5;
+        ball.vx -= 2*dot*nx;
+        ball.vy -= 2*dot*ny;
 
-      ball.x = bumper.x+nx*(minimum+1);
-      ball.y = bumper.y+ny*(minimum+1);
+        ball.vx += nx*5;
+        ball.vy += ny*5;
 
-      updateScore(bumper.points);
-      soundEffect("bumper");
+        updateScore(b.points);
+        soundEffect("bumper");
+
+        b.inside = true;
+      }
+
+      ball.x = b.x+nx*(minimum+1);
+      ball.y = b.y+ny*(minimum+1);
+    } else {
+      b.inside = false;
     }
   });
 }
 
+// ==========================================
 // OBJETIVOS
-function collideTargets() {
-  targets.forEach(target => {
-    if (target.hit) return;
+// ==========================================
 
-    if (
-      ball.x+ball.r>target.x &&
-      ball.x-ball.r<target.x+target.w &&
-      ball.y+ball.r>target.y &&
-      ball.y-ball.r<target.y+target.h
-    ) {
-      target.hit = true;
+function collideTargets() {
+  targets.forEach(t => {
+    if (t.hit) return;
+
+    const hit =
+      ball.x+ball.r>t.x &&
+      ball.x-ball.r<t.x+t.w &&
+      ball.y+ball.r>t.y &&
+      ball.y-ball.r<t.y+t.h;
+
+    if (hit) {
+      t.hit = true;
+
       ball.vy = -Math.abs(ball.vy)-3;
-      ball.vx += (ball.x-target.x-target.w/2)*0.08;
+      ball.vx += (ball.x-t.x-t.w/2)*0.08;
 
       updateScore(250);
       soundEffect("target");
@@ -520,71 +532,16 @@ function collideTargets() {
   });
 }
 
-// CARRIL DE LANZAMIENTO
-function updateLaunchLane() {
-  launchProgress += 0.025;
-
-  if (launchProgress>1) launchProgress = 1;
-
-  const t = launchProgress;
-  const curve = Math.max(0,Math.min(1,(t-0.78)/0.22));
-  const smoothCurve = curve*curve*(3-2*curve);
-
-  ball.x = 570-50*smoothCurve;
-  ball.y = 770-550*t;
-
-  if (launchProgress>=1) {
-    ball.inLaunchLane = false;
-
-    ball.x = 520;
-    ball.y = 220;
-
-    ball.vx = -7;
-    ball.vy = 2.5;
-
-    ball.trail = [];
-
-    soundEffect("target");
-  }
-}
-
-// GEOMETRÍA DE PALETAS
-function getFlipperPoints(flipper) {
-  return {
-    x1:flipper.x,
-    y1:flipper.y,
-    x2:flipper.x+Math.cos(flipper.angle)*flipper.length,
-    y2:flipper.y+Math.sin(flipper.angle)*flipper.length
-  };
-}
-
-// MOVIMIENTO DE PALETAS
-function updateFlippers() {
-  const leftTarget = leftPressed ? -0.45 : 0.25;
-
-  const rightTarget = rightPressed
-    ? Math.PI+0.45
-    : Math.PI-0.25;
-
-  flippers.left.angle +=
-    (leftTarget-flippers.left.angle)*0.35;
-
-  flippers.right.angle +=
-    (rightTarget-flippers.right.angle)*0.35;
-
-  flippers.left.active = leftPressed;
-  flippers.right.active = rightPressed;
-}
-
+// ==========================================
 // COLISIÓN CON PALETAS
-function collideFlipper(flipper) {
-  const p = getFlipperPoints(flipper);
+// ==========================================
+
+function collideFlipper(f) {
+  const p = getFlipperPoints(f);
 
   const dx = p.x2-p.x1;
   const dy = p.y2-p.y1;
   const lengthSq = dx*dx+dy*dy;
-
-  if (lengthSq===0) return;
 
   let t = (
     (ball.x-p.x1)*dx+
@@ -593,109 +550,97 @@ function collideFlipper(flipper) {
 
   t = Math.max(0,Math.min(1,t));
 
-  const closestX = p.x1+t*dx;
-  const closestY = p.y1+t*dy;
+  const cx = p.x1+t*dx;
+  const cy = p.y1+t*dy;
 
-  let nx = ball.x-closestX;
-  let ny = ball.y-closestY;
+  let nx = ball.x-cx;
+  let ny = ball.y-cy;
 
   const distance = Math.hypot(nx,ny);
-  const collisionDistance = ball.r+10;
+  const collisionDistance = ball.r+9;
 
-  if (distance>collisionDistance) {
-    flipper.contactLock = false;
-    return;
-  }
+  if (distance>=collisionDistance || distance===0) return;
 
-  if (distance<0.001) {
-    const length = Math.sqrt(lengthSq);
-    nx = -dy/length;
-    ny = dx/length;
-  } else {
-    nx /= distance;
-    ny /= distance;
-  }
+  nx /= distance;
+  ny /= distance;
 
-  ball.x = closestX+nx*(collisionDistance+0.5);
-  ball.y = closestY+ny*(collisionDistance+0.5);
+  ball.x = cx+nx*(collisionDistance+0.5);
+  ball.y = cy+ny*(collisionDistance+0.5);
 
   const dot = ball.vx*nx+ball.vy*ny;
 
-  if (!flipper.active) {
-    if (dot<0) {
-      ball.vx -= 1.25*dot*nx;
-      ball.vy -= 1.25*dot*ny;
-    }
-
-    flipper.contactLock = false;
-    return;
+  if (dot<0) {
+    ball.vx -= 1.8*dot*nx;
+    ball.vy -= 1.8*dot*ny;
   }
 
-  if (flipper.contactLock) return;
+  // Solo impulsa hacia arriba cuando se presiona.
+  if (f.active) {
+    const side = f===flippers.left ? 1 : -1;
 
-  flipper.contactLock = true;
+    ball.vx += side*4.5;
+    ball.vy = Math.min(ball.vy,-13);
 
-  ball.vx -= 1.5*dot*nx;
-  ball.vy -= 1.5*dot*ny;
-
-  ball.vy = Math.min(ball.vy,-12);
-
-  if (flipper===flippers.left) {
-    ball.vx += 4;
-  } else {
-    ball.vx -= 4;
+    updateScore(10);
+    soundEffect("flipper");
   }
-
-  updateScore(10);
-  soundEffect("flipper");
 }
 
-// ACTUALIZACIÓN DEL JUEGO
+// ==========================================
+// ACTUALIZACIÓN DE LA FÍSICA
+// ==========================================
+
 function update() {
   if (!playing) return;
 
   updateFlippers();
 
-  springCompression *= 0.82;
-
-  if (springCompression<0.01) {
-    springCompression = 0;
+  // Compresión progresiva del resorte
+  if (launchPressed && !ball.launched) {
+    springCompression = Math.min(
+      1,
+      springCompression+0.018
+    );
   }
 
   if (!ball.launched) return;
 
-  if (ball.inLaunchLane) {
-    updateLaunchLane();
-  } else {
-    ball.vy += 0.19;
+  // Gravedad
+  ball.vy += GRAVITY;
 
-    const speed = Math.hypot(ball.vx,ball.vy);
+  // Límite de velocidad
+  const speed = Math.hypot(ball.vx,ball.vy);
 
-    const steps = Math.max(
-      1,
-      Math.min(30,Math.ceil(speed/2.5))
-    );
+  if (speed>MAX_BALL_SPEED) {
+    ball.vx = ball.vx/speed*MAX_BALL_SPEED;
+    ball.vy = ball.vy/speed*MAX_BALL_SPEED;
+  }
 
-    for (let i=0;i<steps;i++) {
-      ball.x += ball.vx/steps;
-      ball.y += ball.vy/steps;
+  // Subpasos para evitar atravesar paredes
+  const steps = Math.max(
+    1,
+    Math.min(20,Math.ceil(speed/2))
+  );
 
-      for (let pass=0;pass<2;pass++) {
-        collisionWalls.forEach(wall => {
-          collideWall(wall[0],wall[1]);
-        });
-      }
+  for (let i=0;i<steps;i++) {
+    ball.x += ball.vx/steps;
+    ball.y += ball.vy/steps;
 
-      collideFlipper(flippers.left);
-      collideFlipper(flippers.right);
+    for (let pass=0;pass<2;pass++) {
+      collisionWalls.forEach(w => {
+        collideWall(w[0],w[1]);
+      });
     }
 
-    ball.vx *= 0.999;
-    ball.vy *= 0.999;
-
-    collideBumpers();
-    collideTargets();
+    collideFlipper(flippers.left);
+    collideFlipper(flippers.right);
   }
+
+  ball.vx *= 0.999;
+  ball.vy *= 0.999;
+
+  collideBumpers();
+  collideTargets();
 
   ball.trail.push({x:ball.x,y:ball.y});
 
@@ -703,6 +648,7 @@ function update() {
     ball.trail.shift();
   }
 
+  // Zona de pérdida
   if (ball.y>825 && ball.x>230 && ball.x<370) {
     loseBall();
     return;
@@ -717,6 +663,7 @@ function update() {
     return;
   }
 
+  // Detección de pelota trabada
   const currentSpeed = Math.hypot(ball.vx,ball.vy);
 
   if (currentSpeed<0.35) {
@@ -731,14 +678,94 @@ function update() {
   }
 }
 
-// DIBUJO DE LA PELOTA
+// ==========================================
+// DIBUJO DEL RESORTE
+// ==========================================
+
+function drawSpring() {
+  const x = 570;
+  const bottom = 800;
+  const compression = springCompression;
+
+  const top = 735+compression*45;
+  const coils = 9;
+  const amplitude = 9;
+
+  ctx.save();
+
+  ctx.strokeStyle = "#f2c45c";
+  ctx.lineWidth = 4;
+  ctx.shadowColor = "#ffc75e";
+  ctx.shadowBlur = 12;
+
+  ctx.beginPath();
+  ctx.moveTo(x,bottom);
+
+  for (let i=0;i<=coils*2;i++) {
+    const y = bottom-(bottom-top)*i/(coils*2);
+    const offset = i===0 || i===coils*2
+      ? 0
+      : (i%2===0 ? amplitude : -amplitude);
+
+    ctx.lineTo(x+offset,y);
+  }
+
+  ctx.lineTo(x,top-8);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ==========================================
+// DIBUJO DE PALETAS
+// ==========================================
+
+function drawFlipper(f) {
+  const p = getFlipperPoints(f);
+
+  ctx.save();
+
+  ctx.lineCap = "round";
+  ctx.lineWidth = 17;
+
+  ctx.shadowBlur = 16;
+  ctx.shadowColor = "#00cfff";
+
+  const gradient = ctx.createLinearGradient(
+    p.x1,p.y1,p.x2,p.y2
+  );
+
+  gradient.addColorStop(0,"#fff0b0");
+  gradient.addColorStop(0.5,"#e6b84d");
+  gradient.addColorStop(1,"#fff8dc");
+
+  ctx.strokeStyle = gradient;
+
+  ctx.beginPath();
+  ctx.moveTo(p.x1,p.y1);
+  ctx.lineTo(p.x2,p.y2);
+  ctx.stroke();
+
+  // Eje de giro
+  ctx.beginPath();
+  ctx.arc(f.x,f.y,9,0,Math.PI*2);
+  ctx.fillStyle = "#f7d477";
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ==========================================
+// DIBUJO DE PELOTA
+// ==========================================
+
 function drawBall() {
-  ball.trail.forEach((point,index) => {
+  ball.trail.forEach((p,i) => {
     ctx.beginPath();
     ctx.arc(
-      point.x,
-      point.y,
-      ball.r*(index/ball.trail.length)*0.7,
+      p.x,
+      p.y,
+      ball.r*(i/ball.trail.length)*0.7,
       0,
       Math.PI*2
     );
@@ -758,6 +785,7 @@ function drawBall() {
 
   ctx.beginPath();
   ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+
   ctx.fillStyle = gradient;
   ctx.fill();
 
@@ -766,37 +794,10 @@ function drawBall() {
   ctx.stroke();
 }
 
-// DIBUJO DE PALETAS
-function drawFlipper(flipper) {
-  const p = getFlipperPoints(flipper);
+// ==========================================
+// FONDO Y DIBUJO GENERAL
+// ==========================================
 
-  ctx.save();
-
-  ctx.lineCap = "round";
-  ctx.lineWidth = 17;
-
-  ctx.shadowBlur = 18;
-  ctx.shadowColor = "#00cfff";
-
-  const gradient = ctx.createLinearGradient(
-    p.x1,p.y1,p.x2,p.y2
-  );
-
-  gradient.addColorStop(0,"#fff0b0");
-  gradient.addColorStop(0.5,"#e6b84d");
-  gradient.addColorStop(1,"#fff8dc");
-
-  ctx.strokeStyle = gradient;
-
-  ctx.beginPath();
-  ctx.moveTo(p.x1,p.y1);
-  ctx.lineTo(p.x2,p.y2);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-// FONDO
 function drawBackground() {
   ctx.fillStyle = "#080d20";
   ctx.fillRect(0,0,W,H);
@@ -811,19 +812,119 @@ function drawBackground() {
   }
 }
 
-// DIBUJO GENERAL
 function draw() {
   ctx.clearRect(0,0,W,H);
 
   drawBackground();
 
+  // Elementos animados sobre el tablero
+  drawSpring();
   drawFlipper(flippers.left);
   drawFlipper(flippers.right);
-
   drawBall();
 }
 
+// ==========================================
+// REINICIO Y VIDAS
+// ==========================================
+
+function resetBall() {
+  ball.x = 570;
+  ball.y = 770;
+  ball.vx = 0;
+  ball.vy = 0;
+  ball.r = 10;
+
+  ball.launched = false;
+  ball.inLaunchLane = false;
+  ball.trail = [];
+
+  springCompression = 0;
+  launchPressed = false;
+
+  stuckFrames = 0;
+  rescueShown = false;
+
+  leftPressed = false;
+  rightPressed = false;
+
+  bumpers.forEach(b => b.inside=false);
+
+  flippers.left.angle = flippers.left.restAngle;
+  flippers.right.angle = flippers.right.restAngle;
+
+  stuckPrompt.classList.add("hidden");
+}
+
+function startGame() {
+  score = 0;
+  lives = 3;
+
+  scoreElement.textContent = "0";
+  updateLives();
+
+  targets.forEach(t => t.hit=false);
+
+  playing = true;
+
+  startScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
+  stuckPrompt.classList.add("hidden");
+
+  resetBall();
+
+  playTone(500,0.15);
+}
+
+function loseBall() {
+  if (!playing) return;
+
+  lives--;
+  updateLives();
+
+  if (lives<=0) {
+    showGameOver();
+  } else {
+    resetBall();
+  }
+}
+
+function showGameOver() {
+  playing = false;
+
+  finalScore.textContent = score;
+
+  gameOverScreen.classList.remove("hidden");
+  stuckPrompt.classList.add("hidden");
+
+  soundEffect("lose");
+}
+
+function rescueBall() {
+  if (!playing || !rescueShown) return;
+
+  lives--;
+  updateLives();
+
+  if (lives<=0) {
+    showGameOver();
+  } else {
+    resetBall();
+  }
+}
+
+// ==========================================
+// BOTONES
+// ==========================================
+
+startButton.addEventListener("click",startGame);
+restartButton.addEventListener("click",startGame);
+rescueButton.addEventListener("click",rescueBall);
+
+// ==========================================
 // BUCLE PRINCIPAL
+// ==========================================
+
 function gameLoop() {
   update();
   draw();
@@ -831,7 +932,7 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-// INICIO
+// INICIALIZACIÓN
 playing = false;
 
 startScreen.classList.remove("hidden");
