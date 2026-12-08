@@ -29,6 +29,8 @@ body {
 }
 
 .top-bar {
+  position: relative;
+  min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -61,10 +63,15 @@ body {
 }
 
 .score-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
 }
 
 .score-panel span {
@@ -77,6 +84,12 @@ body {
   color: #ffe2a1;
   font-size: 23px;
   font-variant-numeric: tabular-nums;
+}
+
+.score-panel small {
+  color: #e9bd69;
+  font-size: 10px;
+  letter-spacing: 1px;
 }
 
 .machine {
@@ -123,7 +136,8 @@ body {
   line-height: normal;
 }
 
-.game-screen[hidden] {
+.game-screen[hidden],
+.stuck-prompt[hidden] {
   display: none;
 }
 
@@ -220,6 +234,28 @@ button {
   font-size: 11px;
   letter-spacing: .5px;
   line-height: 1.5;
+}
+
+.stuck-prompt {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: 90%;
+  max-width: 290px;
+  line-height: normal;
+}
+
+.stuck-prompt button {
+  width: 100%;
+  padding: 13px 8px;
+  border: 2px solid #ffe0a0;
+  border-radius: 12px;
+  color: #291808;
+  background: linear-gradient(145deg, #ffe5a5, #bd7d2d);
+  font-size: 12px;
+  font-weight: bold;
 }
 
 @media (max-width: 380px) {
