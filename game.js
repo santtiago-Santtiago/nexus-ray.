@@ -4,522 +4,249 @@ const ctx = canvas.getContext("2d");
 const W = 600;
 const H = 900;
 
+const scoreElement = document.getElementById("score");
+const livesElement = document.getElementById("lives");
+
+const startScreen = document.getElementById("startScreen");
+const gameOverScreen = document.getElementById("gameOver");
+const stuckPrompt = document.getElementById("stuckPrompt");
+
+const finalScore = document.getElementById("finalScore");
+
+const startButton = document.getElementById("startButton");
+const restartButton = document.getElementById("restartButton");
+const launchButton = document.getElementById("launchButton");
+const rescueButton = document.getElementById("rescueButton");
+const soundButton = document.getElementById("soundButton");
+
 let playing = false;
 let score = 0;
 let lives = 3;
 let frame = 0;
-let stuckFrames = 0;
+let soundEnabled = true;
+let audioContext = null;
+
+let leftPressed = false;
+let rightPressed = false;
+
 let springCompression = 0;
+let stuckFrames = 0;
+let rescueShown = false;
 
 const ball = {
-  x: 571,
+  x: 570,
   y: 770,
   vx: 0,
   vy: 0,
   r: 10,
   launched: false,
-  inLaunchLane: true,
-  trail: [],
-  flipperLock: 0
+  inLaunchLane: false,
+  trail: []
 };
 
-let leftPressed = false;
-let rightPressed = false;
-
-let leftAngle = 0.35;
-let rightAngle = Math.PI - 0.35;
-
-const leftPivot = { x: 220, y: 790 };
-const rightPivot = { x: 380, y: 790 };
-
-const flipperLength = 100.5;
-const flipperRadius = 13;
-
-/* =========================
-   AUDIO
-========================= */
-
-let audioContext = null;
-let audioEnabled = true;
-let musicTimer = null;
-let musicStep = 0;
-
-const melody = [
-  659, 784, 988, 784,
-  659, 784, 1175, 988,
-  880, 784, 659, 784,
-  988, 1175, 988, 784
-];
-
-const bass = [
-  165, 165, 196, 196,
-  147, 147, 196, 196
-];
-
-function initAudio() {
-  if (!audioEnabled) return;
-
-  const AudioAPI =
-    window.AudioContext || window.webkitAudioContext;
-
-  if (!AudioAPI) return;
-
-  if (!audioContext) {
-    audioContext = new AudioAPI();
-  }
-
-  if (audioContext.state === "suspended") {
-    audioContext.resume();
-  }
-}
-
-function playTone(freq, duration, type, volume, delay = 0) {
-  if (!audioEnabled || !audioContext) return;
-
-  const now = audioContext.currentTime + delay;
-
-  const osc = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-
-  osc.type = type || "triangle";
-  osc.frequency.setValueAtTime(freq, now);
-
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(volume, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(
-    0.0001,
-    now + duration
-  );
-
-  osc.connect(gain);
-  gain.connect(audioContext.destination);
-
-  osc.start(now);
-  osc.stop(now + duration + 0.03);
-}
-
-function soundEffect(type) {
-  if (!audioEnabled) return;
-
-  initAudio();
-
-  if (!audioContext) return;
-
-  if (type === "bumper") {
-    playTone(720, 0.12, "sine", 0.09);
-    playTone(1100, 0.16, "triangle", 0.055, 0.04);
-  }
-
-  if (type === "target") {
-    playTone(880, 0.09, "square", 0.045);
-    playTone(1175, 0.13, "triangle", 0.055, 0.07);
-  }
-
-  if (type === "flipper") {
-    playTone(180, 0.07, "triangle", 0.035);
-  }
-
-  if (type === "launch") {
-    playTone(260, 0.12, "triangle", 0.07);
-    playTone(520, 0.2, "sine", 0.05, 0.06);
-    playTone(780, 0.18, "triangle", 0.045, 0.12);
-  }
-
-  if (type === "lose") {
-    playTone(330, 0.22, "sawtooth", 0.055);
-    playTone(220, 0.35, "sawtooth", 0.045, 0.18);
-  }
-
-  if (type === "rescue") {
-    playTone(440, 0.12, "triangle", 0.06);
-    playTone(660, 0.18, "triangle", 0.06, 0.12);
-  }
-}
-
-async function startMusic() {
-  if (!audioEnabled) return;
-
-  initAudio();
-
-  if (!audioContext) return;
-
-  try {
-    await audioContext.resume();
-  } catch (error) {
-    return;
-  }
-
-  stopMusic();
-  musicStep = 0;
-
-  playTone(523, 0.25, "triangle", 0.08);
-
-  musicTimer = setInterval(() => {
-    if (!playing || !audioEnabled) return;
-
-    const note = melody[musicStep % melody.length];
-
-    playTone(note, 0.18, "triangle", 0.045);
-
-    if (musicStep % 2 === 0) {
-      const bassNote =
-        bass[Math.floor(musicStep / 2) % bass.length];
-
-      playTone(bassNote, 0.22, "sine", 0.04);
-    }
-
-    musicStep++;
-  }, 190);
-}
-
-function stopMusic() {
-  if (musicTimer) {
-    clearInterval(musicTimer);
-    musicTimer = null;
-  }
-}
-
-function createSoundButton() {
-  const button = document.createElement("button");
-
-  button.textContent = "🔊 SONIDO ON";
-
-  Object.assign(button.style, {
-    position: "absolute",
-    top: "50%",
-    right: "9px",
-    transform: "translateY(-50%)",
-    zIndex: "3",
-    padding: "8px 9px",
-    border: "2px solid #e9bd69",
-    borderRadius: "20px",
-    background: "#25182c",
-    color: "#ffe4a1",
-    fontWeight: "bold",
-    fontSize: "10px",
-    cursor: "pointer"
-  });
-
-  button.addEventListener("click", async () => {
-    audioEnabled = !audioEnabled;
-
-    if (audioEnabled) {
-      initAudio();
-
-      if (audioContext) {
-        await audioContext.resume();
-      }
-
-      button.textContent = "🔊 SONIDO ON";
-
-      if (playing) startMusic();
-    } else {
-      stopMusic();
-      button.textContent = "🔇 SONIDO OFF";
-    }
-  });
-
-  document.querySelector(".top-bar").appendChild(button);
-}
-
-/* =========================
-   ELEMENTOS DEL TABLERO
-========================= */
-
 const bumpers = [
-  {
-    x: 180, y: 190, r: 34,
-    power: 13, color: "#f3a63c",
-    points: 500, flash: 0, cooldown: 0
-  },
-  {
-    x: 390, y: 190, r: 34,
-    power: 13, color: "#e64d63",
-    points: 500, flash: 0, cooldown: 0
-  },
-  {
-    x: 285, y: 310, r: 39,
-    power: 15, color: "#42c8d8",
-    points: 750, flash: 0, cooldown: 0
-  },
-  {
-    x: 145, y: 410, r: 27,
-    power: 12, color: "#bd78e8",
-    points: 300, flash: 0, cooldown: 0
-  },
-  {
-    x: 430, y: 410, r: 27,
-    power: 12, color: "#e8c34f",
-    points: 300, flash: 0, cooldown: 0
-  }
+  { x: 180, y: 190, r: 32, color: "#d5a94e", points: 100 },
+  { x: 390, y: 190, r: 32, color: "#4bd3c8", points: 100 },
+  { x: 285, y: 330, r: 38, color: "#c56a9b", points: 150 },
+  { x: 155, y: 470, r: 27, color: "#66a8df", points: 100 },
+  { x: 420, y: 470, r: 27, color: "#d5a94e", points: 100 }
 ];
 
 const targets = [
-  {
-    x: 120, y: 285, r: 19,
-    symbol: "7", color: "#ed4d56",
-    points: 250, hit: 0
-  },
-  {
-    x: 475, y: 285, r: 19,
-    symbol: "★", color: "#f2bd43",
-    points: 250, hit: 0
-  },
-  {
-    x: 110, y: 520, r: 21,
-    symbol: "♦", color: "#e65c91",
-    points: 400, hit: 0
-  },
-  {
-    x: 480, y: 520, r: 21,
-    symbol: "♠", color: "#56c7d1",
-    points: 400, hit: 0
-  },
-  {
-    x: 300, y: 500, r: 23,
-    symbol: "♛", color: "#f0bd54",
-    points: 600, hit: 0
-  },
-  {
-    x: 205, y: 600, r: 18,
-    symbol: "7", color: "#71d28d",
-    points: 300, hit: 0
-  },
-  {
-    x: 395, y: 600, r: 18,
-    symbol: "★", color: "#d17be7",
-    points: 300, hit: 0
-  }
+  { x: 115, y: 290, w: 55, h: 18, hit: false },
+  { x: 430, y: 290, w: 55, h: 18, hit: false },
+  { x: 120, y: 390, w: 42, h: 18, hit: false },
+  { x: 438, y: 390, w: 42, h: 18, hit: false },
+  { x: 285, y: 545, w: 70, h: 18, hit: false }
 ];
 
-/* =========================
-   RIELES Y PISTA
-========================= */
+const walls = [
+  // Lateral izquierdo
+  [{x:45,y:70},{x:45,y:760}],
+  [{x:45,y:760},{x:85,y:830}],
 
-const walls = [];
+  // Techo
+  [{x:45,y:70},{x:495,y:45}],
 
-function addCurve(points, steps = 3, kind = "normal") {
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i];
-    const b = points[i + 1];
+  // Lateral derecho superior: abertura amplia
+  [{x:495,y:45},{x:520,y:90}],
 
-    for (let j = 0; j < steps; j++) {
-      const t1 = j / steps;
-      const t2 = (j + 1) / steps;
+  // Lateral derecho inferior: comienza después de la abertura
+  [{x:520,y:260},{x:545,y:350}],
+  [{x:545,y:350},{x:535,y:510}],
+  [{x:535,y:510},{x:500,y:680}],
+  [{x:500,y:680},{x:450,y:800}],
 
-      walls.push({
-        x1: a.x + (b.x - a.x) * t1,
-        y1: a.y + (b.y - a.y) * t1,
-        x2: a.x + (b.x - a.x) * t2,
-        y2: a.y + (b.y - a.y) * t2,
-        kind
-      });
+  // Rampas interiores
+  [{x:85,y:150},{x:220,y:100}],
+  [{x:220,y:100},{x:335,y:125}],
+  [{x:335,y:125},{x:455,y:95}],
+
+  [{x:80,y:350},{x:130,y:310}],
+  [{x:130,y:310},{x:190,y:335}],
+
+  [{x:390,y:335},{x:460,y:310}],
+  [{x:460,y:310},{x:505,y:350}],
+
+  [{x:80,y:590},{x:145,y:630}],
+  [{x:455,y:630},{x:515,y:585}]
+];
+
+const flippers = {
+  left: {
+    x: 205,
+    y: 770,
+    length: 125,
+    angle: 0.25,
+    active: false
+  },
+  right: {
+    x: 395,
+    y: 770,
+    length: 125,
+    angle: Math.PI - 0.25,
+    active: false
+  }
+};
+
+function updateScore(amount) {
+  score += amount;
+  scoreElement.textContent = score;
+}
+
+function updateLives() {
+  livesElement.textContent = lives;
+}
+
+function playTone(frequency, duration, type = "sine", volume = 0.04) {
+  if (!soundEnabled) return;
+
+  try {
+    if (!audioContext) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
     }
+
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+
+    gain.gain.setValueAtTime(volume, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioContext.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch (error) {
+    console.log("Audio no disponible");
   }
 }
 
-/* Lateral izquierdo */
+function soundEffect(kind) {
+  if (kind === "bumper") {
+    playTone(650, 0.15, "sine", 0.07);
+    setTimeout(() => playTone(900, 0.12), 50);
+  }
 
-addCurve([
-  {x:105,y:45},
-  {x:76,y:100},
-  {x:82,y:170},
-  {x:112,y:230},
-  {x:83,y:300},
-  {x:94,y:385},
-  {x:66,y:470},
-  {x:91,y:560},
-  {x:116,y:650},
-  {x:151,y:735},
-  {x:218,y:820}
-]);
+  if (kind === "target") {
+    playTone(500, 0.12, "triangle");
+    setTimeout(() => playTone(750, 0.15, "triangle"), 80);
+  }
 
-/* Lateral derecho con abertura de entrada */
+  if (kind === "flipper") {
+    playTone(180, 0.08, "square", 0.025);
+  }
 
-addCurve([
-  {x:495,y:45},
-  {x:524,y:100}
-]);
+  if (kind === "launch") {
+    playTone(90, 0.25, "sawtooth", 0.07);
+    setTimeout(() => playTone(420, 0.2), 100);
+  }
 
-addCurve([
-  {x:518,y:170},
-  {x:488,y:230},
-  {x:517,y:300},
-  {x:506,y:385},
-  {x:534,y:470},
-  {x:509,y:560},
-  {x:484,y:650},
-  {x:449,y:735},
-  {x:382,y:820}
-]);
+  if (kind === "lose") {
+    playTone(130, 0.4, "triangle");
+  }
+}
 
-addCurve([
-  {x:105,y:45},
-  {x:300,y:45},
-  {x:495,y:45}
-]);
+soundButton.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundButton.textContent = soundEnabled ? "🔊" : "🔇";
 
-addCurve([
-  {x:105,y:235},
-  {x:170,y:220},
-  {x:220,y:250},
-  {x:245,y:300}
-]);
-
-addCurve([
-  {x:495,y:235},
-  {x:430,y:220},
-  {x:380,y:250},
-  {x:355,y:300}
-]);
-
-addCurve([
-  {x:105,y:440},
-  {x:160,y:455},
-  {x:190,y:495},
-  {x:175,y:540}
-]);
-
-addCurve([
-  {x:495,y:440},
-  {x:440,y:455},
-  {x:410,y:495},
-  {x:425,y:540}
-]);
-
-addCurve([
-  {x:140,y:650},
-  {x:175,y:685},
-  {x:205,y:710},
-  {x:220,y:745}
-]);
-
-addCurve([
-  {x:460,y:650},
-  {x:425,y:685},
-  {x:395,y:710},
-  {x:380,y:745}
-]);
-
-addCurve([
-  {x:218,y:820},
-  {x:240,y:832},
-  {x:265,y:835}
-]);
-
-addCurve([
-  {x:382,y:820},
-  {x:360,y:832},
-  {x:335,y:835}
-]);
-
-/* Carril de lanzamiento: pared interior */
-
-addCurve([
-  {x:552,y:810},
-  {x:552,y:180},
-  {x:545,y:155},
-  {x:530,y:135},
-  {x:510,y:120},
-  {x:490,y:115}
-], 8, "lane");
-
-/* Carril de lanzamiento: pared exterior */
-
-addCurve([
-  {x:590,y:810},
-  {x:590,y:130},
-  {x:580,y:105},
-  {x:560,y:85},
-  {x:535,y:75},
-  {x:510,y:75}
-], 8, "lane");
-
-/* Riel visual y físico de entrada */
-
-addCurve([
-  {x:490,y:115},
-  {x:475,y:120},
-  {x:465,y:135}
-], 5, "lane");
-
-const railPath = new Path2D();
-
-walls.forEach(w => {
-  railPath.moveTo(w.x1, w.y1);
-  railPath.lineTo(w.x2, w.y2);
+  if (soundEnabled) {
+    playTone(500, 0.1);
+  }
 });
 
-/* =========================
-   VIDAS Y PANTALLAS
-========================= */
-
-function updateLivesDisplay() {
-  const display = document.getElementById("lives");
-
-  if (display) {
-    display.textContent = lives;
-  }
-}
-
-function showGameOver() {
-  playing = false;
-  stopMusic();
-
-  document.getElementById("finalScore").textContent = score;
-  document.getElementById("gameOver").hidden = false;
-  document.getElementById("stuckPrompt").hidden = true;
-}
-
-/* =========================
-   PELOTA Y PARTIDA
-========================= */
-
 function resetBall() {
-  ball.x = 571;
+  ball.x = 570;
   ball.y = 770;
   ball.vx = 0;
   ball.vy = 0;
   ball.launched = false;
-  ball.inLaunchLane = true;
+  ball.inLaunchLane = false;
   ball.trail = [];
-  ball.flipperLock = 0;
 
   springCompression = 0;
   stuckFrames = 0;
+  rescueShown = false;
 
-  const prompt = document.getElementById("stuckPrompt");
-
-  if (prompt) {
-    prompt.hidden = true;
-  }
+  stuckPrompt.classList.add("hidden");
 }
 
 function startGame() {
   score = 0;
   lives = 3;
+  frame = 0;
+
+  scoreElement.textContent = "0";
+  updateLives();
+
+  targets.forEach(target => target.hit = false);
+
   playing = true;
 
-  leftPressed = false;
-  rightPressed = false;
-
-  bumpers.forEach(b => {
-    b.flash = 0;
-    b.cooldown = 0;
-  });
-
-  targets.forEach(t => {
-    t.hit = 0;
-  });
+  startScreen.classList.add("hidden");
+  gameOverScreen.classList.add("hidden");
+  stuckPrompt.classList.add("hidden");
 
   resetBall();
+  draw();
 
-  document.getElementById("score").textContent = score;
-  document.getElementById("startScreen").hidden = true;
-  document.getElementById("gameOver").hidden = true;
+  playTone(500, 0.15);
+}
 
-  updateLivesDisplay();
-  startMusic();
+function showGameOver() {
+  playing = false;
+
+  finalScore.textContent = score;
+
+  gameOverScreen.classList.remove("hidden");
+  stuckPrompt.classList.add("hidden");
+
+  soundEffect("lose");
+}
+
+function loseBall() {
+  if (!playing) return;
+
+  lives--;
+  updateLives();
+
+  if (lives <= 0) {
+    showGameOver();
+    return;
+  }
+
+  resetBall();
 }
 
 function launchBall() {
@@ -528,260 +255,188 @@ function launchBall() {
   ball.launched = true;
   ball.inLaunchLane = true;
 
-  /* Impulso fuerte del resorte */
-
   ball.vx = 0;
-  ball.vy = -25;
+  ball.vy = -24;
 
   springCompression = 1;
-  stuckFrames = 0;
 
-  document.getElementById("stuckPrompt").hidden = true;
+  stuckPrompt.classList.add("hidden");
 
   soundEffect("launch");
 }
 
-function endBall() {
-  if (!playing) return;
-
-  soundEffect("lose");
+function rescueBall() {
+  if (!playing || !rescueShown) return;
 
   lives--;
-  updateLivesDisplay();
+  updateLives();
 
   if (lives <= 0) {
     showGameOver();
-  } else {
-    resetBall();
-  }
-}
-
-function rescueBall() {
-  if (!playing || !ball.launched || stuckFrames < 180) {
     return;
   }
 
-  lives--;
-  updateLivesDisplay();
+  resetBall();
+}
 
-  soundEffect("rescue");
+startButton.addEventListener("click", startGame);
+restartButton.addEventListener("click", startGame);
+launchButton.addEventListener("click", launchBall);
+rescueButton.addEventListener("click", rescueBall);
 
-  if (lives <= 0) {
-    showGameOver();
+// Controles táctiles y de mouse
+function setFlipper(side, pressed) {
+  if (side === "left") {
+    leftPressed = pressed;
   } else {
-    resetBall();
+    rightPressed = pressed;
   }
 }
 
-function addScore(points) {
-  score += points;
-  document.getElementById("score").textContent = score;
-}
+const leftButton = document.getElementById("leftFlipper");
+const rightButton = document.getElementById("rightFlipper");
 
-/* =========================
-   COLISIONES
-========================= */
+leftButton.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  setFlipper("left", true);
+});
 
-function distanceToSegment(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
+leftButton.addEventListener("pointerup", () => setFlipper("left", false));
+leftButton.addEventListener("pointerleave", () => setFlipper("left", false));
+leftButton.addEventListener("pointercancel", () => setFlipper("left", false));
 
-  const len2 = dx * dx + dy * dy;
+rightButton.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  setFlipper("right", true);
+});
 
-  let t = len2 === 0 ? 0 :
-    ((px - x1) * dx + (py - y1) * dy) / len2;
+rightButton.addEventListener("pointerup", () => setFlipper("right", false));
+rightButton.addEventListener("pointerleave", () => setFlipper("right", false));
+rightButton.addEventListener("pointercancel", () => setFlipper("right", false));
 
+window.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "a") leftPressed = true;
+  if (e.key === "ArrowRight" || e.key === "d") rightPressed = true;
+  if (e.code === "Space") launchBall();
+});
+
+window.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft" || e.key === "a") leftPressed = false;
+  if (e.key === "ArrowRight" || e.key === "d") rightPressed = false;
+});
+
+// Distancia entre punto y segmento
+function distanceToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+
+  const lengthSq = dx * dx + dy * dy;
+
+  let t = ((px - ax) * dx + (py - ay) * dy) / lengthSq;
   t = Math.max(0, Math.min(1, t));
 
-  const x = x1 + t * dx;
-  const y = y1 + t * dy;
+  const x = ax + t * dx;
+  const y = ay + t * dy;
 
-  const ox = px - x;
-  const oy = py - y;
-
-  return {
-    dx: ox,
-    dy: oy,
-    distance: Math.sqrt(ox * ox + oy * oy)
-  };
+  return Math.hypot(px - x, py - y);
 }
 
-function collideWall(w) {
-  const margin = ball.r + 12;
-
-  if (
-    ball.x < Math.min(w.x1, w.x2) - margin ||
-    ball.x > Math.max(w.x1, w.x2) + margin ||
-    ball.y < Math.min(w.y1, w.y2) - margin ||
-    ball.y > Math.max(w.y1, w.y2) + margin
-  ) return;
-
-  const p = distanceToSegment(
-    ball.x,
-    ball.y,
-    w.x1,
-    w.y1,
-    w.x2,
-    w.y2
+function collideWall(a, b) {
+  const distance = distanceToSegment(
+    ball.x, ball.y,
+    a.x, a.y,
+    b.x, b.y
   );
 
-  const min = w.kind === "lane" ? ball.r + 4 : ball.r + 10;
+  if (distance < ball.r) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
 
-  if (p.distance < min && p.distance > 0.01) {
-    const nx = p.dx / p.distance;
-    const ny = p.dy / p.distance;
+    const nx = -dy / length;
+    const ny = dx / length;
 
-    const speed = ball.vx * nx + ball.vy * ny;
+    const dot = ball.vx * nx + ball.vy * ny;
 
-    ball.x += nx * (min - p.distance);
-    ball.y += ny * (min - p.distance);
-
-    if (speed < 0) {
-      ball.vx -= 1.85 * speed * nx;
-      ball.vy -= 1.85 * speed * ny;
+    if (dot < 0) {
+      ball.vx -= 1.8 * dot * nx;
+      ball.vy -= 1.8 * dot * ny;
     }
+
+    ball.x += nx * (ball.r - distance + 1);
+    ball.y += ny * (ball.r - distance + 1);
   }
 }
 
-function collideCircle(obj, isBumper = false) {
-  const dx = ball.x - obj.x;
-  const dy = ball.y - obj.y;
+function collideBumpers() {
+  bumpers.forEach(bumper => {
+    const dx = ball.x - bumper.x;
+    const dy = ball.y - bumper.y;
+    const distance = Math.hypot(dx, dy);
+    const minimum = ball.r + bumper.r;
 
-  const min = ball.r + obj.r;
-  const d2 = dx * dx + dy * dy;
+    if (distance < minimum) {
+      const nx = dx / distance;
+      const ny = dy / distance;
 
-  if (d2 >= min * min || d2 < 0.01) return;
+      const dot = ball.vx * nx + ball.vy * ny;
 
-  const d = Math.sqrt(d2);
-  const nx = dx / d;
-  const ny = dy / d;
+      ball.vx -= 2 * dot * nx;
+      ball.vy -= 2 * dot * ny;
 
-  ball.x = obj.x + nx * (min + 1);
-  ball.y = obj.y + ny * (min + 1);
+      ball.vx += nx * 5;
+      ball.vy += ny * 5;
 
-  const speed = ball.vx * nx + ball.vy * ny;
+      ball.x = bumper.x + nx * (minimum + 1);
+      ball.y = bumper.y + ny * (minimum + 1);
 
-  if (isBumper) {
-    if (obj.cooldown > 0) return;
-
-    obj.cooldown = 10;
-
-    ball.vx = nx * obj.power + (Math.random() - 0.5) * 2;
-    ball.vy = ny * obj.power;
-
-    obj.flash = 12;
-
-    addScore(obj.points);
-    soundEffect("bumper");
-  } else {
-    if (speed < 0) {
-      ball.vx -= 1.8 * speed * nx;
-      ball.vy -= 1.8 * speed * ny;
+      updateScore(bumper.points);
+      soundEffect("bumper");
     }
+  });
+}
 
-    if (obj.hit <= 0) {
-      obj.hit = 16;
-      addScore(obj.points);
+function collideTargets() {
+  targets.forEach(target => {
+    if (target.hit) return;
+
+    if (
+      ball.x + ball.r > target.x &&
+      ball.x - ball.r < target.x + target.w &&
+      ball.y + ball.r > target.y &&
+      ball.y - ball.r < target.y + target.h
+    ) {
+      target.hit = true;
+      ball.vy = -Math.abs(ball.vy) - 3;
+      ball.vx += (ball.x - target.x - target.w / 2) * 0.08;
+
+      updateScore(250);
       soundEffect("target");
     }
-  }
+  });
 }
-
-function getFlipperEnd(pivot, angle) {
-  return {
-    x: pivot.x + Math.cos(angle) * flipperLength,
-    y: pivot.y + Math.sin(angle) * flipperLength
-  };
-}
-
-function collideFlipper(pivot, angle, pressed, side) {
-  const end = getFlipperEnd(pivot, angle);
-
-  const p = distanceToSegment(
-    ball.x,
-    ball.y,
-    pivot.x,
-    pivot.y,
-    end.x,
-    end.y
-  );
-
-  const min = ball.r + flipperRadius;
-
-  if (p.distance >= min || p.distance < 0.01) return;
-
-  const nx = p.dx / p.distance;
-  const ny = p.dy / p.distance;
-
-  ball.x += nx * (min - p.distance);
-  ball.y += ny * (min - p.distance);
-
-  const speed = ball.vx * nx + ball.vy * ny;
-
-  if (pressed && ball.flipperLock <= 0) {
-    ball.vy = -Math.max(
-      14,
-      Math.abs(ball.vy) * 1.35 + 5
-    );
-
-    ball.vx += side * 3.2;
-
-    if (Math.abs(ball.x - pivot.x) > 40) {
-      ball.vx += side * 1.2;
-    }
-
-    ball.flipperLock = 7;
-
-    soundEffect("flipper");
-  } else if (speed < 0) {
-    ball.vx -= 1.7 * speed * nx;
-    ball.vy -= 1.7 * speed * ny;
-  }
-}
-
-function updateFlippers() {
-  const lt = leftPressed ? -0.65 : 0.35;
-  const rt = rightPressed ? Math.PI + 0.65 : Math.PI - 0.35;
-
-  leftAngle += (lt - leftAngle) * 0.32;
-  rightAngle += (rt - rightAngle) * 0.32;
-}
-
-/* =========================
-   FÍSICA DEL LANZADOR CURVO
-========================= */
 
 function updateLaunchLane() {
-  /*
-    La pelota sigue una trayectoria curva:
-    empieza a la derecha y se desplaza
-    hacia la abertura del tablero.
-  */
-
   const progress = Math.max(
     0,
-    Math.min(1, (770 - ball.y) / 625)
+    Math.min(1, (770 - ball.y) / 600)
   );
 
-  const targetX = 571 - progress * 71;
+  // Curva hacia la izquierda para entrar al tablero
+  const targetX = 570 - progress * 75;
 
-  const correction = (targetX - ball.x) * 0.055;
+  ball.x += (targetX - ball.x) * 0.16;
 
-  ball.vx += correction;
-  ball.vx = Math.max(-7, Math.min(7, ball.vx));
+  ball.vx = (targetX - ball.x) * 0.16;
 
-  /*
-    Al llegar a la curva superior,
-    sale del carril y entra al tablero.
-  */
-
-  if (ball.y <= 125 && ball.x <= 515) {
+  // Salida mucho más amplia
+  if (ball.y <= 175) {
     ball.inLaunchLane = false;
 
     ball.x = 500;
-    ball.y = 125;
+    ball.y = 175;
 
-    ball.vx = -7.5;
+    ball.vx = -9;
     ball.vy = 2.5;
 
     ball.trail = [];
@@ -790,548 +445,387 @@ function updateLaunchLane() {
   }
 }
 
-/* =========================
-   ACTUALIZACIÓN DEL JUEGO
-========================= */
+function getFlipperPoints(flipper, side) {
+  const angle = flipper.angle;
+  const direction = side === "left" ? 1 : -1;
+
+  const x2 = flipper.x + Math.cos(angle) * flipper.length;
+  const y2 = flipper.y + Math.sin(angle) * flipper.length;
+
+  return {
+    x1: flipper.x,
+    y1: flipper.y,
+    x2,
+    y2
+  };
+}
+
+function updateFlippers() {
+  const leftTarget = leftPressed ? -0.45 : 0.25;
+  const rightTarget = rightPressed ? Math.PI + 0.45 : Math.PI - 0.25;
+
+  flippers.left.angle += (leftTarget - flippers.left.angle) * 0.35;
+  flippers.right.angle += (rightTarget - flippers.right.angle) * 0.35;
+
+  flippers.left.active = leftPressed;
+  flippers.right.active = rightPressed;
+}
+
+function collideFlipper(flipper, side) {
+  const p = getFlipperPoints(flipper, side);
+
+  const distance = distanceToSegment(
+    ball.x, ball.y,
+    p.x1, p.y1,
+    p.x2, p.y2
+  );
+
+  if (distance < ball.r + 7 && ball.vy > -2) {
+    const dx = p.x2 - p.x1;
+    const dy = p.y2 - p.y1;
+    const length = Math.hypot(dx, dy);
+
+    const nx = -dy / length;
+    const ny = dx / length;
+
+    const power = flipper.active ? 17 : 5;
+
+    ball.vx += nx * power;
+    ball.vy -= Math.abs(ny * power) + (flipper.active ? 7 : 0);
+
+    ball.y -= 5;
+
+    if (flipper.active) {
+      updateScore(10);
+      soundEffect("flipper");
+    }
+  }
+}
 
 function update() {
+  if (!playing) return;
+
   frame++;
 
   updateFlippers();
 
   springCompression *= 0.82;
+  if (springCompression < 0.01) springCompression = 0;
 
-  if (springCompression < 0.01) {
-    springCompression = 0;
+  if (!ball.launched) return;
+
+  if (ball.inLaunchLane) {
+    ball.y += ball.vy;
+    updateLaunchLane();
+  } else {
+    ball.vy += 0.19;
+
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    ball.vx *= 0.999;
+    ball.vy *= 0.999;
+
+    walls.forEach(wall => collideWall(wall[0], wall[1]));
+
+    collideBumpers();
+    collideTargets();
+
+    collideFlipper(flippers.left, "left");
+    collideFlipper(flippers.right, "right");
   }
 
-  bumpers.forEach(b => {
-    if (b.flash > 0) b.flash--;
-    if (b.cooldown > 0) b.cooldown--;
-  });
+  ball.trail.push({ x: ball.x, y: ball.y });
 
-  targets.forEach(t => {
-    if (t.hit > 0) t.hit--;
-  });
-
-  if (!playing || !ball.launched) return;
-
-  if (ball.flipperLock > 0) {
-    ball.flipperLock--;
-  }
-
-  ball.trail.push({
-    x: ball.x,
-    y: ball.y
-  });
-
-  if (ball.trail.length > 7) {
+  if (ball.trail.length > 12) {
     ball.trail.shift();
   }
 
-  ball.vy += 0.23;
-  ball.vx *= 0.998;
-  ball.vy *= 0.998;
-
-  const speed = Math.hypot(ball.vx, ball.vy);
-  const substeps = Math.max(1, Math.ceil(speed / 4));
-
-  for (let i = 0; i < substeps; i++) {
-    ball.x += ball.vx / substeps;
-    ball.y += ball.vy / substeps;
-
-    walls.forEach(collideWall);
-
-    if (ball.inLaunchLane) {
-      updateLaunchLane();
-      continue;
-    }
-
-    bumpers.forEach(b => collideCircle(b, true));
-    targets.forEach(t => collideCircle(t, false));
-
-    collideFlipper(
-      leftPivot,
-      leftAngle,
-      leftPressed,
-      -1
-    );
-
-    collideFlipper(
-      rightPivot,
-      rightAngle,
-      rightPressed,
-      1
-    );
-
-    if (ball.x < 50) {
-      ball.x = 50;
-      ball.vx = Math.abs(ball.vx) * 0.85;
-    }
-
-    if (ball.x > 540) {
-      ball.x = 540;
-      ball.vx = -Math.abs(ball.vx) * 0.85;
-    }
-
-    if (ball.y < 35) {
-      ball.y = 35;
-      ball.vy = Math.abs(ball.vy) * 0.8;
-    }
-
-    /*
-      Única zona de pérdida:
-      el espacio central entre las paletas.
-    */
-
-    if (ball.y + ball.r >= 835) {
-      if (ball.x > 265 && ball.x < 335) {
-        endBall();
-        return;
-      } else {
-        ball.y = 835 - ball.r;
-        ball.vy = -Math.max(
-          4,
-          Math.abs(ball.vy) * 0.75
-        );
-      }
-    }
-
-    if (ball.y > 870) {
-      ball.y = 870;
-      ball.vy = -Math.max(
-        4,
-        Math.abs(ball.vy) * 0.7
-      );
-    }
+  // Pérdida únicamente por la zona inferior central
+  if (
+    ball.y > 850 &&
+    ball.x > 250 &&
+    ball.x < 350
+  ) {
+    loseBall();
+    return;
   }
 
-  /* Detección de pelota trabada */
+  // Seguridad: evita que la pelota se escape por abajo
+  if (ball.y > 890) {
+    loseBall();
+    return;
+  }
 
-  const currentSpeed = Math.hypot(ball.vx, ball.vy);
+  // Detección de pelota inmóvil
+  const speed = Math.hypot(ball.vx, ball.vy);
 
-  if (currentSpeed < 0.45) {
+  if (speed < 0.35 && ball.launched) {
     stuckFrames++;
   } else {
     stuckFrames = 0;
   }
 
-  if (stuckFrames >= 180) {
-    document.getElementById("stuckPrompt").hidden = false;
+  if (stuckFrames > 240 && !rescueShown) {
+    rescueShown = true;
+    stuckPrompt.classList.remove("hidden");
   }
 }
 
-/* =========================
-   DIBUJO DEL TABLERO
-========================= */
-
+// Dibujo del tablero
 function drawBackground() {
-  const g = ctx.createLinearGradient(0, 0, W, H);
+  const gradient = ctx.createLinearGradient(0, 0, 0, H);
+  gradient.addColorStop(0, "#17243a");
+  gradient.addColorStop(0.5, "#101b2e");
+  gradient.addColorStop(1, "#090e1d");
 
-  g.addColorStop(0, "#291b35");
-  g.addColorStop(0.5, "#101b31");
-  g.addColorStop(1, "#321c29");
-
-  ctx.fillStyle = g;
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = "rgba(255,190,90,0.06)";
-  ctx.fillRect(115, 55, 370, 770);
+  // Detalles decorativos
+  for (let i = 0; i < 16; i++) {
+    const x = 65 + (i % 4) * 145;
+    const y = 120 + Math.floor(i / 4) * 180;
 
-  ctx.strokeStyle = "rgba(238,185,95,0.15)";
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(224,190,116,0.18)";
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = "rgba(218,180,105,0.15)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(115, 55, 370, 770);
+
+  ctx.beginPath();
+  ctx.roundRect(55, 55, 490, 790, 20);
+  ctx.stroke();
+}
+
+function drawWalls() {
+  ctx.lineCap = "round";
+
+  walls.forEach(wall => {
+    ctx.beginPath();
+    ctx.moveTo(wall[0].x, wall[0].y);
+    ctx.lineTo(wall[1].x, wall[1].y);
+
+    ctx.strokeStyle = "#d5a95e";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#fff0bd";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Bordes del carril de lanzamiento
+  ctx.beginPath();
+  ctx.moveTo(552, 810);
+  ctx.lineTo(552, 250);
+  ctx.quadraticCurveTo(550, 205, 520, 175);
+  ctx.quadraticCurveTo(500, 155, 485, 150);
+
+  ctx.strokeStyle = "#d6ad63";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(590, 810);
+  ctx.lineTo(590, 230);
+  ctx.quadraticCurveTo(590, 130, 550, 105);
+  ctx.quadraticCurveTo(520, 85, 490, 85);
+
+  ctx.strokeStyle = "#d6ad63";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+
+  // Luz de la abertura de entrada
+  ctx.beginPath();
+  ctx.moveTo(520, 260);
+  ctx.lineTo(520, 175);
+  ctx.strokeStyle = "#63d6d4";
+  ctx.lineWidth = 4;
+  ctx.shadowColor = "#63d6d4";
+  ctx.shadowBlur = 14;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function drawBumpers() {
+  bumpers.forEach(bumper => {
+    const glow = ctx.createRadialGradient(
+      bumper.x, bumper.y, 4,
+      bumper.x, bumper.y, bumper.r + 15
+    );
+
+    glow.addColorStop(0, bumper.color);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+
+    ctx.beginPath();
+    ctx.arc(bumper.x, bumper.y, bumper.r + 15, 0, Math.PI * 2);
+    ctx.fillStyle = glow;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(bumper.x, bumper.y, bumper.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#202b40";
+    ctx.fill();
+
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = bumper.color;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(bumper.x, bumper.y, bumper.r - 10, 0, Math.PI * 2);
+    ctx.fillStyle = bumper.color;
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 17px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("✦", bumper.x, bumper.y);
+  });
+}
+
+function drawTargets() {
+  targets.forEach(target => {
+    ctx.fillStyle = target.hit ? "#45515e" : "#c99c4d";
+
+    ctx.fillRect(target.x, target.y, target.w, target.h);
+
+    ctx.strokeStyle = target.hit ? "#71808c" : "#fff0bd";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(target.x, target.y, target.w, target.h);
+
+    ctx.fillStyle = "#202333";
+    ctx.font = "bold 12px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      target.hit ? "✓" : "★",
+      target.x + target.w / 2,
+      target.y + 13
+    );
+  });
+}
+
+function drawFlipper(flipper, side) {
+  const p = getFlipperPoints(flipper, side);
+
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.moveTo(p.x1, p.y1);
+  ctx.lineTo(p.x2, p.y2);
+
+  ctx.strokeStyle = "#080b14";
+  ctx.lineWidth = 25;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(p.x1, p.y1);
+  ctx.lineTo(p.x2, p.y2);
+
+  ctx.strokeStyle = flipper.active ? "#fff0a5" : "#d7aa57";
+  ctx.lineWidth = 17;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(p.x1, p.y1, 13, 0, Math.PI * 2);
+  ctx.fillStyle = "#f0d28b";
+  ctx.fill();
+}
+
+function drawFlippers() {
+  drawFlipper(flippers.left, "left");
+  drawFlipper(flippers.right, "right");
+}
+
+function drawSpring() {
+  const baseY = 830;
+  const compression = springCompression * 28;
+
+  ctx.beginPath();
+
+  for (let i = 0; i <= 10; i++) {
+    const y = baseY + i * 5 - compression;
+    const x = 571 + (i % 2 === 0 ? -9 : 9);
+
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+
+  ctx.strokeStyle = "#e4c16e";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(571, 887, 13, 0, Math.PI * 2);
+  ctx.fillStyle = "#a87935";
+  ctx.fill();
+  ctx.strokeStyle = "#f5d78f";
+  ctx.lineWidth = 3;
+  ctx.stroke();
 }
 
 function drawLaunchLane() {
   ctx.save();
 
-  /* Fondo del carril */
-
-  const gradient = ctx.createLinearGradient(500, 0, 590, 0);
-
-  gradient.addColorStop(0, "#211629");
-  gradient.addColorStop(0.5, "#493047");
-  gradient.addColorStop(1, "#171322");
-
-  ctx.fillStyle = gradient;
-
   ctx.beginPath();
   ctx.moveTo(552, 810);
-  ctx.lineTo(552, 180);
-  ctx.quadraticCurveTo(545, 145, 510, 120);
-  ctx.lineTo(490, 115);
-  ctx.lineTo(510, 75);
-  ctx.quadraticCurveTo(565, 65, 590, 130);
+  ctx.lineTo(552, 250);
+  ctx.quadraticCurveTo(550, 205, 520, 175);
+  ctx.quadraticCurveTo(500, 155, 485, 150);
+  ctx.lineTo(490, 85);
+  ctx.quadraticCurveTo(550, 85, 590, 130);
   ctx.lineTo(590, 810);
   ctx.closePath();
+
+  ctx.fillStyle = "rgba(5,10,23,0.85)";
   ctx.fill();
 
-  /* Riel interior curvo */
-
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  ctx.strokeStyle = "#b77d3e";
-  ctx.lineWidth = 5;
-
-  ctx.beginPath();
-  ctx.moveTo(552, 810);
-  ctx.lineTo(552, 180);
-  ctx.quadraticCurveTo(545, 145, 510, 120);
-  ctx.lineTo(490, 115);
-  ctx.stroke();
-
-  /* Riel exterior curvo */
-
-  ctx.beginPath();
-  ctx.moveTo(590, 810);
-  ctx.lineTo(590, 130);
-  ctx.quadraticCurveTo(580, 90, 535, 75);
-  ctx.lineTo(510, 75);
-  ctx.stroke();
-
-  /* Brillo de los rieles */
-
-  ctx.strokeStyle = "rgba(255,220,150,0.45)";
-  ctx.lineWidth = 1.5;
-
-  ctx.beginPath();
-  ctx.moveTo(561, 795);
-  ctx.lineTo(561, 185);
-  ctx.stroke();
-
-  /* Entrada al tablero */
-
-  ctx.shadowColor = "#f6c46c";
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = "#ffe0a0";
-  ctx.lineWidth = 4;
-
-  ctx.beginPath();
-  ctx.arc(493, 125, 13, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-
-  ctx.fillStyle = "#f1c36e";
-  ctx.font = "bold 10px Arial";
+  ctx.fillStyle = "#d5ad67";
+  ctx.font = "bold 12px Arial";
   ctx.textAlign = "center";
-  ctx.fillText("ENTRADA", 510, 165);
-
-  ctx.fillText("LANZADOR", 571, 690);
-
-  /* Resorte */
+  ctx.fillText("LAUNCH", 570, 310);
 
   drawSpring();
 
   ctx.restore();
 }
 
-function drawSpring() {
-  ctx.save();
-
-  const baseY = 865;
-  const topY = 815 + springCompression * 18;
-  const centerX = 571;
-
-  ctx.strokeStyle = "#d7a54f";
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-
-  ctx.shadowColor = "#f6bd5d";
-  ctx.shadowBlur = 9;
-
-  ctx.beginPath();
-  ctx.moveTo(centerX, baseY);
-
-  const coils = 7;
-  const height = baseY - topY;
-
-  for (let i = 0; i <= coils; i++) {
-    const y = baseY - (height / coils) * i;
-    const x = centerX + (i % 2 === 0 ? -9 : 9);
-
-    ctx.lineTo(x, y);
-  }
-
-  ctx.lineTo(centerX, topY);
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-
-  ctx.fillStyle = "#e9bd69";
-  ctx.fillRect(553, 865, 36, 8);
-
-  ctx.restore();
-}
-
-function drawRails() {
-  ctx.save();
-
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  ctx.lineWidth = 19;
-  ctx.strokeStyle = "#5b301d";
-  ctx.shadowColor = "#e6a43f";
-  ctx.shadowBlur = 8;
-  ctx.stroke(railPath);
-
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = "#e9bd69";
-  ctx.stroke(railPath);
-
-  ctx.restore();
-}
-
-function drawBumpers() {
-  bumpers.forEach(b => {
-    ctx.save();
-
-    const pulse = b.flash > 0
-      ? 1.2
-      : 1 + Math.sin(frame * 0.06) * 0.02;
-
-    ctx.translate(b.x, b.y);
-    ctx.scale(pulse, pulse);
-
-    ctx.shadowColor = b.color;
-    ctx.shadowBlur = b.flash > 0 ? 25 : 10;
-
-    ctx.fillStyle = "#171629";
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r + 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = b.color;
-    ctx.stroke();
-
-    const g = ctx.createRadialGradient(
-      -9, -10, 2,
-      0, 0, b.r
-    );
-
-    g.addColorStop(0, "#fff4d2");
-    g.addColorStop(0.25, b.color);
-    g.addColorStop(1, "#38243b");
-
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r - 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 20px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("✦", 0, 1);
-
-    ctx.restore();
-  });
-}
-
-function drawTargets() {
-  targets.forEach(t => {
-    ctx.save();
-
-    const scale = t.hit > 0 ? 1.22 : 1;
-
-    ctx.translate(t.x, t.y);
-    ctx.scale(scale, scale);
-
-    ctx.shadowColor = t.color;
-    ctx.shadowBlur = t.hit > 0 ? 20 : 7;
-
-    ctx.fillStyle = "#20192b";
-    ctx.beginPath();
-    ctx.arc(0, 0, t.r + 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = t.color;
-    ctx.stroke();
-
-    ctx.fillStyle = t.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, t.r - 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#fff8e5";
-    ctx.font = "bold 22px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(t.symbol, 0, 1);
-
-    ctx.restore();
-  });
-}
-
-function drawRamps() {
-  const ramps = [
-    [[105,235],[170,220],[220,250],[245,300]],
-    [[495,235],[430,220],[380,250],[355,300]],
-    [[105,440],[160,455],[190,495],[175,540]],
-    [[495,440],[440,455],[410,495],[425,540]]
-  ];
-
-  ctx.save();
-
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  ramps.forEach((points, i) => {
-    ctx.beginPath();
-    ctx.moveTo(points[0][0], points[0][1]);
-
-    for (let j = 1; j < points.length; j++) {
-      ctx.lineTo(points[j][0], points[j][1]);
-    }
-
-    ctx.strokeStyle = "#e9b95d";
-    ctx.lineWidth = 11;
-    ctx.shadowColor = "#ffbf50";
-    ctx.shadowBlur = 9;
-    ctx.stroke();
-
-    ctx.strokeStyle = i % 2 ? "#8f4e38" : "#396e86";
-    ctx.lineWidth = 5;
-    ctx.shadowBlur = 0;
-    ctx.stroke();
-  });
-
-  ctx.restore();
-}
-
-function drawFlipper(pivot, angle, color) {
-  const end = getFlipperEnd(pivot, angle);
-
-  ctx.save();
-
-  ctx.lineCap = "round";
-  ctx.lineWidth = flipperRadius * 2;
-  ctx.strokeStyle = "#251827";
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
-
-  ctx.beginPath();
-  ctx.moveTo(pivot.x, pivot.y);
-  ctx.lineTo(end.x, end.y);
-  ctx.stroke();
-
-  ctx.lineWidth = 17;
-  ctx.strokeStyle = color;
-  ctx.shadowBlur = 6;
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#ffe4a1";
-
-  ctx.beginPath();
-  ctx.arc(pivot.x, pivot.y, 13, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-function drawDrain() {
-  ctx.save();
-
-  ctx.fillStyle = "#090b18";
-
-  ctx.beginPath();
-  ctx.moveTo(240, 835);
-  ctx.lineTo(265, 805);
-  ctx.lineTo(335, 805);
-  ctx.lineTo(360, 835);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "#e3ae58";
-  ctx.lineWidth = 4;
-
-  ctx.beginPath();
-  ctx.moveTo(265, 835);
-  ctx.lineTo(265, 805);
-  ctx.moveTo(335, 835);
-  ctx.lineTo(335, 805);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
 function drawBall() {
-  ball.trail.forEach((p, i) => {
+  ball.trail.forEach((point, index) => {
     ctx.beginPath();
     ctx.arc(
-      p.x,
-      p.y,
-      2 + i * 0.55,
+      point.x,
+      point.y,
+      ball.r * (index / ball.trail.length) * 0.7,
       0,
       Math.PI * 2
     );
 
-    ctx.fillStyle = `rgba(255,211,123,${i / 12})`;
+    ctx.fillStyle = "rgba(255,220,140,0.25)";
     ctx.fill();
   });
 
-  ctx.save();
-
-  ctx.shadowColor = "#fff3ce";
-  ctx.shadowBlur = 12;
-
-  const g = ctx.createRadialGradient(
-    ball.x - 4,
-    ball.y - 5,
-    1,
-    ball.x,
-    ball.y,
-    ball.r + 2
+  const gradient = ctx.createRadialGradient(
+    ball.x - 4, ball.y - 4, 2,
+    ball.x, ball.y, ball.r + 3
   );
 
-  g.addColorStop(0, "#ffffff");
-  g.addColorStop(0.45, "#dce8f5");
-  g.addColorStop(1, "#64758e");
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.45, "#fff2c9");
+  gradient.addColorStop(1, "#c5a15b");
 
-  ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fillStyle = gradient;
   ctx.fill();
 
+  ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#fff";
   ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawDecorations() {
-  ctx.save();
-
-  for (let i = 0; i < 9; i++) {
-    const y = 100 + i * 78;
-
-    ctx.fillStyle = frame % 40 < 20
-      ? "#ffcf69"
-      : "#f18a4c";
-
-    ctx.shadowColor = ctx.fillStyle;
-    ctx.shadowBlur = 9;
-
-    ctx.beginPath();
-    ctx.arc(83 + Math.sin(i) * 8, y, 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(517 - Math.sin(i) * 8, y, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
 }
 
 function draw() {
@@ -1339,162 +833,20 @@ function draw() {
 
   drawBackground();
   drawLaunchLane();
-  drawDecorations();
-  drawRails();
-  drawRamps();
-  drawDrain();
-  drawBumpers();
+  drawWalls();
   drawTargets();
-
-  drawFlipper(leftPivot, leftAngle, "#e7a64e");
-  drawFlipper(rightPivot, rightAngle, "#e7a64e");
-
+  drawBumpers();
+  drawFlippers();
   drawBall();
-
-  if (!ball.launched && playing) {
-    ctx.save();
-
-    ctx.fillStyle = "#fff0c7";
-    ctx.font = "bold 13px Arial";
-    ctx.textAlign = "center";
-
-    ctx.fillText("PRESIONÁ LANZAR", 571, 735);
-
-    ctx.restore();
-  }
 }
 
-/* =========================
-   BUCLE DEL JUEGO
-========================= */
-
-let lastTime = null;
-let accumulator = 0;
-let lastDraw = 0;
-
-const STEP = 1000 / 60;
-const DRAW_INTERVAL = 1000 / 60;
-
-function gameLoop(timestamp) {
-  if (lastTime === null) {
-    lastTime = timestamp;
-    lastDraw = timestamp;
-  }
-
-  let delta = timestamp - lastTime;
-  lastTime = timestamp;
-
-  if (delta > 100) delta = 100;
-  if (delta < 0) delta = 0;
-
-  accumulator += delta;
-
-  while (accumulator >= STEP) {
-    update();
-    accumulator -= STEP;
-  }
-
-  if (timestamp - lastDraw >= DRAW_INTERVAL) {
-    draw();
-    lastDraw = timestamp;
-  }
+function gameLoop() {
+  update();
+  draw();
 
   requestAnimationFrame(gameLoop);
 }
 
-/* =========================
-   CONTROLES
-========================= */
-
-function bindHold(id, setter) {
-  const el = document.getElementById(id);
-
-  if (!el) return;
-
-  el.addEventListener("pointerdown", e => {
-    e.preventDefault();
-
-    setter(true);
-
-    if (el.setPointerCapture) {
-      el.setPointerCapture(e.pointerId);
-    }
-  });
-
-  const release = e => {
-    e.preventDefault();
-    setter(false);
-  };
-
-  el.addEventListener("pointerup", release);
-  el.addEventListener("pointercancel", release);
-
-  el.addEventListener("lostpointercapture", () => {
-    setter(false);
-  });
-}
-
-bindHold("leftFlipper", v => leftPressed = v);
-bindHold("rightFlipper", v => rightPressed = v);
-
-const launchButton = document.getElementById("launchButton");
-
-if (launchButton) {
-  launchButton.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    launchBall();
-  });
-}
-
-const startButton = document.getElementById("startButton");
-
-if (startButton) {
-  startButton.addEventListener("click", startGame);
-}
-
-const restartButton = document.getElementById("restartButton");
-
-if (restartButton) {
-  restartButton.addEventListener("click", startGame);
-}
-
-const rescueButton = document.getElementById("rescueButton");
-
-if (rescueButton) {
-  rescueButton.addEventListener("click", rescueBall);
-}
-
-window.addEventListener("keydown", e => {
-  if (e.code === "ArrowLeft" || e.code === "KeyA") {
-    leftPressed = true;
-  }
-
-  if (e.code === "ArrowRight" || e.code === "KeyD") {
-    rightPressed = true;
-  }
-
-  if (e.code === "Space") {
-    launchBall();
-  }
-});
-
-window.addEventListener("keyup", e => {
-  if (e.code === "ArrowLeft" || e.code === "KeyA") {
-    leftPressed = false;
-  }
-
-  if (e.code === "ArrowRight" || e.code === "KeyD") {
-    rightPressed = false;
-  }
-});
-
-/* =========================
-   INICIO
-========================= */
-
-createSoundButton();
-updateLivesDisplay();
 resetBall();
 draw();
-
-requestAnimationFrame(gameLoop);
+gameLoop();
