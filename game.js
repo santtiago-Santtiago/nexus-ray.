@@ -85,6 +85,24 @@ const walls = [
   [{x:395,y:770},{x:450,y:800}]
 ];
 
+// Paredes físicas del carril derecho curvo
+const extraCollisionWalls = [
+  // Lateral interior
+  [{x:552,y:810},{x:552,y:250}],
+  [{x:552,y:250},{x:550,y:205}],
+  [{x:550,y:205},{x:520,y:175}],
+  [{x:520,y:175},{x:485,y:150}],
+
+  // Lateral exterior
+  [{x:590,y:810},{x:590,y:230}],
+  [{x:590,y:230},{x:590,y:130}],
+  [{x:590,y:130},{x:550,y:105}],
+  [{x:550,y:105},{x:490,y:85}]
+];
+
+// Todas las paredes que participan en las colisiones
+const collisionWalls = walls.concat(extraCollisionWalls);
+
 const flippers = {
   left: {
     x:205,
@@ -319,11 +337,13 @@ function distanceToSegment(px,py,ax,ay,bx,by) {
   return Math.hypot(px-x,py-y);
 }
 
-// Colisión mejorada contra las paredes
+// Colisión contra las paredes
 function collideWall(a,b) {
   const dx = b.x-a.x;
   const dy = b.y-a.y;
   const lengthSq = dx*dx+dy*dy;
+
+  if (lengthSq === 0) return;
 
   let t = ((ball.x-a.x)*dx+(ball.y-a.y)*dy)/lengthSq;
   t = Math.max(0,Math.min(1,t));
@@ -522,14 +542,14 @@ function update() {
       Math.min(12,Math.ceil(speed/4))
     );
 
-    // Movimiento en pequeños pasos para evitar
-    // que la pelota atraviese las paredes.
+    // Movimiento dividido en pequeños pasos
+    // para reducir el paso a través de paredes.
     for (let i=0;i<steps;i++) {
       ball.x += ball.vx/steps;
       ball.y += ball.vy/steps;
 
       for (let pass=0;pass<2;pass++) {
-        walls.forEach(wall => {
+        collisionWalls.forEach(wall => {
           collideWall(wall[0],wall[1]);
         });
       }
