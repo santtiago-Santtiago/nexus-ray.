@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Paredes de salida corregidas
+// Transición controlada del carril a la pista
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -19,15 +19,11 @@ const boardImage = new Image();
 boardImage.src = "file_00000000c2e8820ea4d89b1a88f46145.png";
 
 let boardImageLoaded = false;
-
 boardImage.onload = () => {
   boardImageLoaded = true;
   draw();
 };
-
-boardImage.onerror = () => {
-  console.error("No se pudo cargar la imagen de NEXUS RAY");
-};
+boardImage.onerror = () => console.error("No se pudo cargar la imagen de NEXUS RAY");
 
 // ==========================================
 // INTERFAZ
@@ -67,6 +63,10 @@ let stuckFrames = 0;
 let rescueShown = false;
 
 let launchExitStarted = false;
+
+// Tiempo durante el cual se permite cruzar
+// el tramo de pared que separa el carril.
+let launchExitFrames = 0;
 
 const GRAVITY = 0.19;
 const WALL_BOUNCE = 0.84;
@@ -189,27 +189,14 @@ const collisionWalls = [...walls, ...launchWalls];
 
 const flippers = {
   left: {
-    x: 175,
-    y: 786,
-    length: 120,
-    thickness: 13,
-    angle: -0.22,
-    restAngle: -0.22,
-    activeAngle: -0.82,
-    active: false,
-    hit: false
+    x: 175, y: 786, length: 120, thickness: 13,
+    angle: -0.22, restAngle: -0.22, activeAngle: -0.82,
+    active: false, hit: false
   },
-
   right: {
-    x: 425,
-    y: 786,
-    length: 120,
-    thickness: 13,
-    angle: -2.92,
-    restAngle: -2.92,
-    activeAngle: -2.32,
-    active: false,
-    hit: false
+    x: 425, y: 786, length: 120, thickness: 13,
+    angle: -2.92, restAngle: -2.92, activeAngle: -2.32,
+    active: false, hit: false
   }
 };
 
@@ -234,11 +221,8 @@ function updateFlippers() {
     ? flippers.right.activeAngle
     : flippers.right.restAngle;
 
-  flippers.left.angle +=
-    (leftTarget - flippers.left.angle) * 0.55;
-
-  flippers.right.angle +=
-    (rightTarget - flippers.right.angle) * 0.55;
+  flippers.left.angle += (leftTarget - flippers.left.angle) * 0.55;
+  flippers.right.angle += (rightTarget - flippers.right.angle) * 0.55;
 
   if (!leftPressed) flippers.left.hit = false;
   if (!rightPressed) flippers.right.hit = false;
@@ -253,14 +237,10 @@ function playTone(frequency, duration, type = "sine", volume = 0.04) {
 
   try {
     if (!audioContext) {
-      audioContext = new (
-        window.AudioContext || window.webkitAudioContext
-      )();
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
     }
 
-    if (audioContext.state === "suspended") {
-      audioContext.resume();
-    }
+    if (audioContext.state === "suspended") audioContext.resume();
 
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
@@ -295,24 +275,19 @@ function soundEffect(kind) {
     setTimeout(() => playTone(750, 0.15, "triangle"), 80);
   }
 
-  if (kind === "flipper") {
-    playTone(180, 0.08, "square", 0.025);
-  }
+  if (kind === "flipper") playTone(180, 0.08, "square", 0.025);
 
   if (kind === "launch") {
     playTone(100, 0.3, "sawtooth", 0.06);
     setTimeout(() => playTone(420, 0.2), 100);
   }
 
-  if (kind === "lose") {
-    playTone(130, 0.4, "triangle");
-  }
+  if (kind === "lose") playTone(130, 0.4, "triangle");
 }
 
 soundButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundButton.textContent = soundEnabled ? "🔊" : "🔇";
-
   if (soundEnabled) playTone(500, 0.1);
 });
 
@@ -335,15 +310,12 @@ function updateLives() {
 
 function startSpringCharge(e) {
   if (e) e.preventDefault();
-
   if (!playing || ball.launched) return;
-
   launchPressed = true;
 }
 
 function releaseSpring(e) {
   if (e) e.preventDefault();
-
   if (!launchPressed) return;
 
   launchPressed = false;
@@ -362,21 +334,19 @@ function fireSpring() {
 
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
-
   ball.launched = true;
   ball.vx = 0;
   ball.vy = -launchForce;
-
   ball.trail = [];
 
   launchExitStarted = false;
+  launchExitFrames = 0;
 
   springCompression = 0;
   stuckFrames = 0;
   rescueShown = false;
 
   stuckPrompt.classList.add("hidden");
-
   soundEffect("launch");
 }
 
@@ -396,10 +366,7 @@ window.addEventListener("pointerup", () => {
 function pressLeft(e) {
   e.preventDefault();
   leftPressed = true;
-
-  if (leftButton.setPointerCapture) {
-    leftButton.setPointerCapture(e.pointerId);
-  }
+  if (leftButton.setPointerCapture) leftButton.setPointerCapture(e.pointerId);
 }
 
 function releaseLeft() {
@@ -409,10 +376,7 @@ function releaseLeft() {
 function pressRight(e) {
   e.preventDefault();
   rightPressed = true;
-
-  if (rightButton.setPointerCapture) {
-    rightButton.setPointerCapture(e.pointerId);
-  }
+  if (rightButton.setPointerCapture) rightButton.setPointerCapture(e.pointerId);
 }
 
 function releaseRight() {
@@ -462,10 +426,6 @@ function collideWall(a, b) {
   const closestX = a.x + t * dx;
   const closestY = a.y + t * dy;
 
-  // IMPORTANTE:
-  // Ya no se desactivan las colisiones en la zona celeste.
-  // Todas las paredes mantienen su protección física.
-
   let nx = ball.x - closestX;
   let ny = ball.y - closestY;
 
@@ -494,6 +454,16 @@ function collideWall(a, b) {
   ball.y = closestY + ny * (radius + 0.5);
 }
 
+// Identifica exclusivamente la pared vertical x=520.
+function isExitBarrier(w) {
+  return (
+    w[0].x === 520 &&
+    w[1].x === 520 &&
+    w[0].y === 125 &&
+    w[1].y === 470
+  );
+}
+
 // ==========================================
 // PROTECCIÓN FÍSICA DEL CARRIL
 // ==========================================
@@ -501,24 +471,15 @@ function collideWall(a, b) {
 function enforceLaunchLaneWalls() {
   if (!ball.launched || launchExitStarted) return;
 
-  if (
-    ball.y > 180 &&
-    ball.y < LAUNCH_LANE_BOTTOM + 20
-  ) {
+  if (ball.y > 180 && ball.y < LAUNCH_LANE_BOTTOM + 20) {
     if (ball.x < LAUNCH_LEFT_LIMIT) {
       ball.x = LAUNCH_LEFT_LIMIT;
-
-      if (ball.vx < 0) {
-        ball.vx = Math.abs(ball.vx) * 0.35;
-      }
+      if (ball.vx < 0) ball.vx = Math.abs(ball.vx) * 0.35;
     }
 
     if (ball.x > LAUNCH_RIGHT_LIMIT) {
       ball.x = LAUNCH_RIGHT_LIMIT;
-
-      if (ball.vx > 0) {
-        ball.vx = -Math.abs(ball.vx) * 0.35;
-      }
+      if (ball.vx > 0) ball.vx = -Math.abs(ball.vx) * 0.35;
     }
   }
 }
@@ -537,7 +498,6 @@ function collideBumpers() {
     if (distance < minimum && distance > 0) {
       const nx = dx / distance;
       const ny = dy / distance;
-
       const dot = ball.vx * nx + ball.vy * ny;
 
       if (dot < 0) {
@@ -548,10 +508,8 @@ function collideBumpers() {
       if (!b.inside) {
         ball.vx += nx * 4.5;
         ball.vy += ny * 4.5;
-
         updateScore(b.points);
         soundEffect("bumper");
-
         b.inside = true;
       }
 
@@ -571,15 +529,8 @@ function collideTargets() {
   targets.forEach(t => {
     if (t.hit) return;
 
-    const closestX = Math.max(
-      t.x,
-      Math.min(ball.x, t.x + t.w)
-    );
-
-    const closestY = Math.max(
-      t.y,
-      Math.min(ball.y, t.y + t.h)
-    );
+    const closestX = Math.max(t.x, Math.min(ball.x, t.x + t.w));
+    const closestY = Math.max(t.y, Math.min(ball.y, t.y + t.h));
 
     const dx = ball.x - closestX;
     const dy = ball.y - closestY;
@@ -590,7 +541,6 @@ function collideTargets() {
       const distance = Math.hypot(dx, dy) || 1;
       const nx = dx / distance;
       const ny = dy / distance;
-
       const dot = ball.vx * nx + ball.vy * ny;
 
       if (dot < 0) {
@@ -615,7 +565,6 @@ function collideFlipper(f) {
   if (!f.active || f.hit) return;
 
   const p = getFlipperPoints(f);
-
   const dx = p.x2 - p.x1;
   const dy = p.y2 - p.y1;
   const lengthSq = dx * dx + dy * dy;
@@ -652,12 +601,10 @@ function collideFlipper(f) {
   }
 
   const side = f === flippers.left ? 1 : -1;
-
   ball.vx += side * 6;
   ball.vy = Math.min(ball.vy, -16);
 
   f.hit = true;
-
   updateScore(10);
   soundEffect("flipper");
 }
@@ -669,16 +616,15 @@ function collideFlipper(f) {
 function returnBallToSpring() {
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
-
   ball.vx = 0;
   ball.vy = 0;
-
   ball.launched = false;
   ball.trail = [];
 
   springCompression = 0;
   launchPressed = false;
   launchExitStarted = false;
+  launchExitFrames = 0;
 
   stuckFrames = 0;
   rescueShown = false;
@@ -708,8 +654,9 @@ function keepBallInLaunchLane() {
     }
   }
 
-  // Salida controlada hacia la izquierda,
-  // sin atravesar la pared que separa la pista.
+  // Cruza la separación hacia la izquierda.
+  // La barrera x=520 se omite temporalmente
+  // para que la colisión no la devuelva al carril.
   if (
     !launchExitStarted &&
     ball.vy < 0 &&
@@ -717,15 +664,17 @@ function keepBallInLaunchLane() {
     ball.x >= 526 &&
     ball.x <= 580
   ) {
-    ball.x = 506;
+    ball.x = 512;
     ball.y = 170;
 
-    ball.vx = -5;
-    ball.vy = -2;
+    // Trayectoria hacia el interior de la mesa.
+    ball.vx = -4.5;
+    ball.vy = 2.5;
 
     ball.trail = [];
 
     launchExitStarted = true;
+    launchExitFrames = 14;
   }
 
   return false;
@@ -741,10 +690,7 @@ function update() {
   updateFlippers();
 
   if (launchPressed && !ball.launched) {
-    springCompression = Math.min(
-      1,
-      springCompression + 0.035
-    );
+    springCompression = Math.min(1, springCompression + 0.035);
   }
 
   if (!ball.launched) {
@@ -764,10 +710,7 @@ function update() {
     ball.vy = ball.vy / speed * MAX_BALL_SPEED;
   }
 
-  const steps = Math.max(
-    1,
-    Math.min(30, Math.ceil(speed / 1.5))
-  );
+  const steps = Math.max(1, Math.min(30, Math.ceil(speed / 1.5)));
 
   for (let i = 0; i < steps; i++) {
     ball.x += ball.vx / steps;
@@ -777,13 +720,14 @@ function update() {
 
     for (let pass = 0; pass < 2; pass++) {
       collisionWalls.forEach(w => {
+        // Durante la transición se deja pasar
+        // solamente la barrera vertical de salida.
+        if (launchExitFrames > 0 && isExitBarrier(w)) return;
         collideWall(w[0], w[1]);
       });
     }
 
-    if (keepBallInLaunchLane()) {
-      return;
-    }
+    if (keepBallInLaunchLane()) return;
 
     collideBumpers();
     collideTargets();
@@ -792,14 +736,17 @@ function update() {
     collideFlipper(flippers.right);
   }
 
+  // El contador baja una vez por cuadro,
+  // no una vez por subpaso de física.
+  if (launchExitFrames > 0) {
+    launchExitFrames--;
+  }
+
   ball.vx *= 0.999;
   ball.vy *= 0.999;
 
   ball.trail.push({ x: ball.x, y: ball.y });
-
-  if (ball.trail.length > 12) {
-    ball.trail.shift();
-  }
+  if (ball.trail.length > 12) ball.trail.shift();
 
   if (ball.y > 835 && ball.x > 220 && ball.x < 380) {
     loseBall();
@@ -835,42 +782,22 @@ function update() {
 
 function drawFlipper(f) {
   const p = getFlipperPoints(f);
-
   const angle = f.angle;
   const nx = -Math.sin(angle);
   const ny = Math.cos(angle);
-
   const half = f.thickness;
 
-  const a = {
-    x: p.x1 + nx * half,
-    y: p.y1 + ny * half
-  };
-
-  const b = {
-    x: p.x2 + nx * half * 0.55,
-    y: p.y2 + ny * half * 0.55
-  };
-
-  const c = {
-    x: p.x2 - nx * half * 0.55,
-    y: p.y2 - ny * half * 0.55
-  };
-
-  const d = {
-    x: p.x1 - nx * half,
-    y: p.y1 - ny * half
-  };
+  const a = { x: p.x1 + nx * half, y: p.y1 + ny * half };
+  const b = { x: p.x2 + nx * half * 0.55, y: p.y2 + ny * half * 0.55 };
+  const c = { x: p.x2 - nx * half * 0.55, y: p.y2 - ny * half * 0.55 };
+  const d = { x: p.x1 - nx * half, y: p.y1 - ny * half };
 
   ctx.save();
 
   ctx.shadowColor = "#ffb52f";
   ctx.shadowBlur = 14;
 
-  const gradient = ctx.createLinearGradient(
-    p.x1, p.y1, p.x2, p.y2
-  );
-
+  const gradient = ctx.createLinearGradient(p.x1, p.y1, p.x2, p.y2);
   gradient.addColorStop(0, "#fff1b2");
   gradient.addColorStop(0.35, "#f6bd48");
   gradient.addColorStop(0.7, "#c47a19");
@@ -879,19 +806,9 @@ function drawFlipper(f) {
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
   ctx.lineTo(b.x, b.y);
-  ctx.quadraticCurveTo(
-    p.x2 + nx * 2,
-    p.y2 + ny * 2,
-    c.x,
-    c.y
-  );
+  ctx.quadraticCurveTo(p.x2 + nx * 2, p.y2 + ny * 2, c.x, c.y);
   ctx.lineTo(d.x, d.y);
-  ctx.quadraticCurveTo(
-    p.x1 - nx * 2,
-    p.y1 - ny * 2,
-    a.x,
-    a.y
-  );
+  ctx.quadraticCurveTo(p.x1 - nx * 2, p.y1 - ny * 2, a.x, a.y);
 
   ctx.fillStyle = gradient;
   ctx.fill();
@@ -901,15 +818,8 @@ function drawFlipper(f) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(
-    p.x1 + nx * 4,
-    p.y1 + ny * 4
-  );
-  ctx.lineTo(
-    p.x2 + nx * 2,
-    p.y2 + ny * 2
-  );
-
+  ctx.moveTo(p.x1 + nx * 4, p.y1 + ny * 4);
+  ctx.lineTo(p.x2 + nx * 2, p.y2 + ny * 2);
   ctx.strokeStyle = "rgba(255,255,230,0.8)";
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -918,7 +828,6 @@ function drawFlipper(f) {
   ctx.arc(f.x, f.y, 7, 0, Math.PI * 2);
   ctx.fillStyle = "#e5a832";
   ctx.fill();
-
   ctx.strokeStyle = "#fff0b2";
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -933,25 +842,14 @@ function drawFlipper(f) {
 function drawBall() {
   ball.trail.forEach((p, i) => {
     ctx.beginPath();
-    ctx.arc(
-      p.x,
-      p.y,
-      ball.r * (i / ball.trail.length) * 0.7,
-      0,
-      Math.PI * 2
-    );
-
+    ctx.arc(p.x, p.y, ball.r * (i / ball.trail.length) * 0.7, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,220,140,0.25)";
     ctx.fill();
   });
 
   const gradient = ctx.createRadialGradient(
-    ball.x - 4,
-    ball.y - 4,
-    2,
-    ball.x,
-    ball.y,
-    ball.r + 3
+    ball.x - 4, ball.y - 4, 2,
+    ball.x, ball.y, ball.r + 3
   );
 
   gradient.addColorStop(0, "#ffffff");
@@ -960,17 +858,15 @@ function drawBall() {
 
   ctx.beginPath();
   ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-
   ctx.fillStyle = gradient;
   ctx.fill();
-
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 }
 
 // ==========================================
-// FONDO
+// FONDO Y DIBUJO
 // ==========================================
 
 function drawBackground() {
@@ -989,9 +885,7 @@ function drawBackground() {
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
-
   drawBackground();
-
   drawFlipper(flippers.left);
   drawFlipper(flippers.right);
   drawBall();
@@ -1004,17 +898,16 @@ function draw() {
 function resetBall() {
   ball.x = LAUNCH_START_X;
   ball.y = LAUNCH_START_Y;
-
   ball.vx = 0;
   ball.vy = 0;
   ball.r = 10;
-
   ball.launched = false;
   ball.trail = [];
 
   springCompression = 0;
   launchPressed = false;
   launchExitStarted = false;
+  launchExitFrames = 0;
 
   stuckFrames = 0;
   rescueShown = false;
@@ -1026,7 +919,6 @@ function resetBall() {
 
   flippers.left.angle = flippers.left.restAngle;
   flippers.right.angle = flippers.right.restAngle;
-
   flippers.left.hit = false;
   flippers.right.hit = false;
 
@@ -1049,7 +941,6 @@ function startGame() {
   stuckPrompt.classList.add("hidden");
 
   resetBall();
-
   playTone(500, 0.15);
 }
 
@@ -1068,12 +959,9 @@ function loseBall() {
 
 function showGameOver() {
   playing = false;
-
   finalScore.textContent = score;
-
   gameOverScreen.classList.remove("hidden");
   stuckPrompt.classList.add("hidden");
-
   soundEffect("lose");
 }
 
@@ -1105,7 +993,6 @@ rescueButton.addEventListener("click", rescueBall);
 function gameLoop() {
   update();
   draw();
-
   requestAnimationFrame(gameLoop);
 }
 
