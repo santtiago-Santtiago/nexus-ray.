@@ -3,7 +3,7 @@
 
 // ==========================================
 // NEXUS RAY - MOTOR PRINCIPAL
-// Resorte reforzado y paletas invertidas
+// Lanzamiento centrado y resorte reforzado
 // ==========================================
 
 const canvas = document.getElementById("gameCanvas");
@@ -72,6 +72,10 @@ const MAX_BALL_SPEED = 40;
 
 const LAUNCH_START_X = 553;
 const LAUNCH_START_Y = 660;
+
+// Límites verticales del carril de lanzamiento
+const LAUNCH_LANE_TOP = 185;
+const LAUNCH_LANE_BOTTOM = 810;
 
 const ball = {
   x: LAUNCH_START_X,
@@ -178,9 +182,6 @@ const collisionWalls = [...walls, ...launchWalls];
 // ==========================================
 // PALETAS
 // ==========================================
-
-// Puntos de giro ubicados en los extremos.
-// Las dos paletas quedan enfrentadas hacia el centro.
 
 const flippers = {
   left: {
@@ -354,7 +355,6 @@ function releaseSpring(e) {
 function fireSpring() {
   const power = springCompression;
 
-  // Mucha más fuerza que la versión anterior.
   const launchForce = 18 + power * 20;
 
   ball.x = LAUNCH_START_X;
@@ -362,8 +362,8 @@ function fireSpring() {
 
   ball.launched = true;
 
-  // Sale hacia arriba y ligeramente hacia el interior.
-  ball.vx = -1.6;
+  // Lanzamiento vertical, sin impulso lateral.
+  ball.vx = 0;
   ball.vy = -launchForce;
 
   ball.trail = [];
@@ -615,7 +615,6 @@ function collideFlipper(f) {
     ball.vy -= 1.8 * dot * ny;
   }
 
-  // Impulso más fuerte al accionar la paleta.
   const side = f === flippers.left ? 1 : -1;
 
   ball.vx += side * 6;
@@ -625,6 +624,20 @@ function collideFlipper(f) {
 
   updateScore(10);
   soundEffect("flipper");
+}
+
+// ==========================================
+// MANTENER LA BOLITA CENTRADA EN EL CARRIL
+// ==========================================
+
+function keepBallInLaunchLane() {
+  if (
+    ball.y > LAUNCH_LANE_TOP &&
+    ball.y < LAUNCH_LANE_BOTTOM
+  ) {
+    ball.x = LAUNCH_START_X;
+    ball.vx = 0;
+  }
 }
 
 // ==========================================
@@ -668,6 +681,10 @@ function update() {
         collideWall(w[0], w[1]);
       });
     }
+
+    // Mientras está dentro del carril,
+    // la bolita conserva el recorrido vertical.
+    keepBallInLaunchLane();
 
     collideBumpers();
     collideTargets();
