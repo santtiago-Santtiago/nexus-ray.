@@ -2,7 +2,8 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const W = 600, H = 900;
+const W = 600;
+const H = 900;
 
 let playing = false;
 let score = 0;
@@ -10,21 +11,35 @@ let lives = 3;
 let frame = 0;
 
 const ball = {
-  x: 300, y: 755, vx: 0, vy: 0, r: 10,
-  launched: false, trail: [], flipperLock: 0
+  x: 571,
+  y: 770,
+  vx: 0,
+  vy: 0,
+  r: 10,
+  launched: false,
+  inLaunchLane: true,
+  trail: [],
+  flipperLock: 0
 };
 
 let leftPressed = false;
 let rightPressed = false;
+
 let leftAngle = 0.35;
 let rightAngle = Math.PI - 0.35;
 
 const leftPivot = { x: 220, y: 790 };
 const rightPivot = { x: 380, y: 790 };
+
 const flipperLength = 100.5;
 const flipperRadius = 13;
 
-/* AUDIO */
+let stuckFrames = 0;
+
+/* =========================
+   AUDIO
+========================= */
+
 let audioContext = null;
 let audioEnabled = true;
 let musicTimer = null;
@@ -45,7 +60,9 @@ const bass = [
 function initAudio() {
   if (!audioEnabled) return;
 
-  const AudioAPI = window.AudioContext || window.webkitAudioContext;
+  const AudioAPI =
+    window.AudioContext || window.webkitAudioContext;
+
   if (!AudioAPI) return;
 
   if (!audioContext) {
@@ -61,6 +78,7 @@ function playTone(freq, duration, type, volume, delay = 0) {
   if (!audioEnabled || !audioContext) return;
 
   const now = audioContext.currentTime + delay;
+
   const osc = audioContext.createOscillator();
   const gain = audioContext.createGain();
 
@@ -85,6 +103,7 @@ function soundEffect(type) {
   if (!audioEnabled) return;
 
   initAudio();
+
   if (!audioContext) return;
 
   if (type === "bumper") {
@@ -101,9 +120,19 @@ function soundEffect(type) {
     playTone(180, 0.07, "triangle", 0.035);
   }
 
+  if (type === "launch") {
+    playTone(260, 0.12, "triangle", 0.07);
+    playTone(520, 0.2, "sine", 0.05, 0.06);
+  }
+
   if (type === "lose") {
     playTone(330, 0.22, "sawtooth", 0.055);
     playTone(220, 0.35, "sawtooth", 0.045, 0.18);
+  }
+
+  if (type === "rescue") {
+    playTone(440, 0.12, "triangle", 0.06);
+    playTone(660, 0.18, "triangle", 0.06, 0.12);
   }
 }
 
@@ -111,6 +140,7 @@ async function startMusic() {
   if (!audioEnabled) return;
 
   initAudio();
+
   if (!audioContext) return;
 
   try {
@@ -132,9 +162,8 @@ async function startMusic() {
     playTone(note, 0.18, "triangle", 0.045);
 
     if (musicStep % 2 === 0) {
-      const bassNote = bass[
-        Math.floor(musicStep / 2) % bass.length
-      ];
+      const bassNote =
+        bass[Math.floor(musicStep / 2) % bass.length];
 
       playTone(bassNote, 0.22, "sine", 0.04);
     }
@@ -156,17 +185,18 @@ function createSoundButton() {
   button.textContent = "🔊 SONIDO ON";
 
   Object.assign(button.style, {
-    position: "fixed",
-    top: "10px",
-    right: "10px",
-    zIndex: "9999",
-    padding: "9px 13px",
+    position: "absolute",
+    top: "50%",
+    right: "9px",
+    transform: "translateY(-50%)",
+    zIndex: "3",
+    padding: "8px 9px",
     border: "2px solid #e9bd69",
     borderRadius: "20px",
     background: "#25182c",
     color: "#ffe4a1",
     fontWeight: "bold",
-    fontSize: "12px",
+    fontSize: "10px",
     cursor: "pointer"
   });
 
@@ -175,7 +205,10 @@ function createSoundButton() {
 
     if (audioEnabled) {
       initAudio();
-      if (audioContext) await audioContext.resume();
+
+      if (audioContext) {
+        await audioContext.resume();
+      }
 
       button.textContent = "🔊 SONIDO ON";
 
@@ -186,34 +219,89 @@ function createSoundButton() {
     }
   });
 
-  document.body.appendChild(button);
+  document.querySelector(".top-bar").appendChild(button);
 }
 
-/* ELEMENTOS */
+/* =========================
+   ELEMENTOS DEL TABLERO
+========================= */
 
 const bumpers = [
-  {x:180,y:190,r:34,power:13,color:"#f3a63c",points:500,flash:0,cooldown:0},
-  {x:390,y:190,r:34,power:13,color:"#e64d63",points:500,flash:0,cooldown:0},
-  {x:285,y:310,r:39,power:15,color:"#42c8d8",points:750,flash:0,cooldown:0},
-  {x:145,y:410,r:27,power:12,color:"#bd78e8",points:300,flash:0,cooldown:0},
-  {x:430,y:410,r:27,power:12,color:"#e8c34f",points:300,flash:0,cooldown:0}
+  {
+    x: 180, y: 190, r: 34,
+    power: 13, color: "#f3a63c",
+    points: 500, flash: 0, cooldown: 0
+  },
+  {
+    x: 390, y: 190, r: 34,
+    power: 13, color: "#e64d63",
+    points: 500, flash: 0, cooldown: 0
+  },
+  {
+    x: 285, y: 310, r: 39,
+    power: 15, color: "#42c8d8",
+    points: 750, flash: 0, cooldown: 0
+  },
+  {
+    x: 145, y: 410, r: 27,
+    power: 12, color: "#bd78e8",
+    points: 300, flash: 0, cooldown: 0
+  },
+  {
+    x: 430, y: 410, r: 27,
+    power: 12, color: "#e8c34f",
+    points: 300, flash: 0, cooldown: 0
+  }
 ];
 
 const targets = [
-  {x:120,y:285,r:19,symbol:"7",color:"#ed4d56",points:250,hit:0},
-  {x:475,y:285,r:19,symbol:"★",color:"#f2bd43",points:250,hit:0},
-  {x:110,y:520,r:21,symbol:"♦",color:"#e65c91",points:400,hit:0},
-  {x:480,y:520,r:21,symbol:"♠",color:"#56c7d1",points:400,hit:0},
-  {x:300,y:500,r:23,symbol:"♛",color:"#f0bd54",points:600,hit:0},
-  {x:205,y:600,r:18,symbol:"7",color:"#71d28d",points:300,hit:0},
-  {x:395,y:600,r:18,symbol:"★",color:"#d17be7",points:300,hit:0}
+  {
+    x: 120, y: 285, r: 19,
+    symbol: "7", color: "#ed4d56",
+    points: 250, hit: 0
+  },
+  {
+    x: 475, y: 285, r: 19,
+    symbol: "★", color: "#f2bd43",
+    points: 250, hit: 0
+  },
+  {
+    x: 110, y: 520, r: 21,
+    symbol: "♦", color: "#e65c91",
+    points: 400, hit: 0
+  },
+  {
+    x: 480, y: 520, r: 21,
+    symbol: "♠", color: "#56c7d1",
+    points: 400, hit: 0
+  },
+  {
+    x: 300, y: 500, r: 23,
+    symbol: "♛", color: "#f0bd54",
+    points: 600, hit: 0
+  },
+  {
+    x: 205, y: 600, r: 18,
+    symbol: "7", color: "#71d28d",
+    points: 300, hit: 0
+  },
+  {
+    x: 395, y: 600, r: 18,
+    symbol: "★", color: "#d17be7",
+    points: 300, hit: 0
+  }
 ];
+
+/* =========================
+   RIELES Y PISTA DE SALIDA
+========================= */
 
 const walls = [];
 
-function addCurve(points, steps = 3) {
+function addCurve(points, steps = 3, kind = "normal") {
   for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i], b = points[i + 1];
+    const a = points[i];
+    const b = points[i + 1];
 
     for (let j = 0; j < steps; j++) {
       const t1 = j / steps;
@@ -223,37 +311,123 @@ function addCurve(points, steps = 3) {
         x1: a.x + (b.x - a.x) * t1,
         y1: a.y + (b.y - a.y) * t1,
         x2: a.x + (b.x - a.x) * t2,
-        y2: a.y + (b.y - a.y) * t2
+        y2: a.y + (b.y - a.y) * t2,
+        kind
       });
     }
   }
 }
 
-/* RIELES */
+/* Lateral izquierdo */
 
 addCurve([
-  {x:105,y:45},{x:76,y:100},{x:82,y:170},{x:112,y:230},
-  {x:83,y:300},{x:94,y:385},{x:66,y:470},{x:91,y:560},
-  {x:116,y:650},{x:151,y:735},{x:218,y:820}
+  {x:105,y:45},
+  {x:76,y:100},
+  {x:82,y:170},
+  {x:112,y:230},
+  {x:83,y:300},
+  {x:94,y:385},
+  {x:66,y:470},
+  {x:91,y:560},
+  {x:116,y:650},
+  {x:151,y:735},
+  {x:218,y:820}
+]);
+
+/* Lateral derecho */
+
+addCurve([
+  {x:495,y:45},
+  {x:524,y:100},
+  {x:518,y:170},
+  {x:488,y:230},
+  {x:517,y:300},
+  {x:506,y:385},
+  {x:534,y:470},
+  {x:509,y:560},
+  {x:484,y:650},
+  {x:449,y:735},
+  {x:382,y:820}
 ]);
 
 addCurve([
-  {x:495,y:45},{x:524,y:100},{x:518,y:170},{x:488,y:230},
-  {x:517,y:300},{x:506,y:385},{x:534,y:470},{x:509,y:560},
-  {x:484,y:650},{x:449,y:735},{x:382,y:820}
+  {x:105,y:45},
+  {x:300,y:45},
+  {x:495,y:45}
 ]);
 
-addCurve([{x:105,y:45},{x:300,y:45},{x:495,y:45}]);
+addCurve([
+  {x:105,y:235},
+  {x:170,y:220},
+  {x:220,y:250},
+  {x:245,y:300}
+]);
 
-addCurve([{x:105,y:235},{x:170,y:220},{x:220,y:250},{x:245,y:300}]);
-addCurve([{x:495,y:235},{x:430,y:220},{x:380,y:250},{x:355,y:300}]);
-addCurve([{x:105,y:440},{x:160,y:455},{x:190,y:495},{x:175,y:540}]);
-addCurve([{x:495,y:440},{x:440,y:455},{x:410,y:495},{x:425,y:540}]);
-addCurve([{x:140,y:650},{x:175,y:685},{x:205,y:710},{x:220,y:745}]);
-addCurve([{x:460,y:650},{x:425,y:685},{x:395,y:710},{x:380,y:745}]);
+addCurve([
+  {x:495,y:235},
+  {x:430,y:220},
+  {x:380,y:250},
+  {x:355,y:300}
+]);
 
-addCurve([{x:218,y:820},{x:240,y:832},{x:265,y:835}]);
-addCurve([{x:382,y:820},{x:360,y:832},{x:335,y:835}]);
+addCurve([
+  {x:105,y:440},
+  {x:160,y:455},
+  {x:190,y:495},
+  {x:175,y:540}
+]);
+
+addCurve([
+  {x:495,y:440},
+  {x:440,y:455},
+  {x:410,y:495},
+  {x:425,y:540}
+]);
+
+addCurve([
+  {x:140,y:650},
+  {x:175,y:685},
+  {x:205,y:710},
+  {x:220,y:745}
+]);
+
+addCurve([
+  {x:460,y:650},
+  {x:425,y:685},
+  {x:395,y:710},
+  {x:380,y:745}
+]);
+
+addCurve([
+  {x:218,y:820},
+  {x:240,y:832},
+  {x:265,y:835}
+]);
+
+addCurve([
+  {x:382,y:820},
+  {x:360,y:832},
+  {x:335,y:835}
+]);
+
+/* Carril de lanzamiento derecho */
+
+addCurve([
+  {x:552,y:130},
+  {x:552,y:810}
+], 12, "lane");
+
+addCurve([
+  {x:590,y:130},
+  {x:590,y:810}
+], 12, "lane");
+
+addCurve([
+  {x:552,y:130},
+  {x:540,y:108},
+  {x:520,y:91},
+  {x:495,y:78}
+], 4, "lane");
 
 const railPath = new Path2D();
 
@@ -262,16 +436,50 @@ walls.forEach(w => {
   railPath.lineTo(w.x2, w.y2);
 });
 
-/* PELOTA Y PARTIDA */
+/* =========================
+   VIDAS Y PANTALLAS
+========================= */
+
+function updateLivesDisplay() {
+  const display = document.getElementById("lives");
+
+  if (display) {
+    display.textContent = lives;
+  }
+}
+
+function showGameOver() {
+  playing = false;
+  stopMusic();
+
+  document.getElementById("finalScore").textContent =
+    "PUNTUACIÓN: " + score;
+
+  document.getElementById("gameOver").hidden = false;
+  document.getElementById("stuckPrompt").hidden = true;
+}
+
+/* =========================
+   PELOTA Y PARTIDA
+========================= */
 
 function resetBall() {
-  ball.x = 300;
-  ball.y = 755;
+  ball.x = 571;
+  ball.y = 770;
   ball.vx = 0;
   ball.vy = 0;
   ball.launched = false;
+  ball.inLaunchLane = true;
   ball.trail = [];
   ball.flipperLock = 0;
+
+  stuckFrames = 0;
+
+  const prompt = document.getElementById("stuckPrompt");
+
+  if (prompt) {
+    prompt.hidden = true;
+  }
 }
 
 function startGame() {
@@ -279,18 +487,25 @@ function startGame() {
   lives = 3;
   playing = true;
 
+  leftPressed = false;
+  rightPressed = false;
+
   bumpers.forEach(b => {
     b.flash = 0;
     b.cooldown = 0;
   });
 
-  targets.forEach(t => t.hit = 0);
+  targets.forEach(t => {
+    t.hit = 0;
+  });
 
   resetBall();
 
   document.getElementById("score").textContent = score;
   document.getElementById("startScreen").hidden = true;
   document.getElementById("gameOver").hidden = true;
+
+  updateLivesDisplay();
 
   startMusic();
 }
@@ -299,22 +514,45 @@ function launchBall() {
   if (!playing || ball.launched) return;
 
   ball.launched = true;
-  ball.vx = (Math.random() - 0.5) * 2;
-  ball.vy = -16.5;
+  ball.inLaunchLane = true;
+
+  ball.vx = 0;
+  ball.vy = -17;
+
+  stuckFrames = 0;
+
+  document.getElementById("stuckPrompt").hidden = true;
+
+  soundEffect("launch");
 }
 
 function endBall() {
+  if (!playing) return;
+
   soundEffect("lose");
+
   lives--;
+  updateLivesDisplay();
 
   if (lives <= 0) {
-    playing = false;
-    stopMusic();
+    showGameOver();
+  } else {
+    resetBall();
+  }
+}
 
-    document.getElementById("finalScore").textContent =
-      "PUNTUACIÓN: " + score;
+function rescueBall() {
+  if (!playing || !ball.launched || stuckFrames < 180) {
+    return;
+  }
 
-    document.getElementById("gameOver").hidden = false;
+  lives--;
+  updateLivesDisplay();
+
+  soundEffect("rescue");
+
+  if (lives <= 0) {
+    showGameOver();
   } else {
     resetBall();
   }
@@ -322,14 +560,18 @@ function endBall() {
 
 function addScore(points) {
   score += points;
+
   document.getElementById("score").textContent = score;
 }
 
-/* COLISIONES */
+/* =========================
+   COLISIONES
+========================= */
 
 function distanceToSegment(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
+
   const len2 = dx * dx + dy * dy;
 
   let t = len2 === 0 ? 0 :
@@ -339,6 +581,7 @@ function distanceToSegment(px, py, x1, y1, x2, y2) {
 
   const x = x1 + t * dx;
   const y = y1 + t * dy;
+
   const ox = px - x;
   const oy = py - y;
 
@@ -360,14 +603,20 @@ function collideWall(w) {
   ) return;
 
   const p = distanceToSegment(
-    ball.x, ball.y, w.x1, w.y1, w.x2, w.y2
+    ball.x,
+    ball.y,
+    w.x1,
+    w.y1,
+    w.x2,
+    w.y2
   );
 
-  const min = ball.r + 10;
+  const min = w.kind === "lane" ? ball.r + 4 : ball.r + 10;
 
   if (p.distance < min && p.distance > 0.01) {
     const nx = p.dx / p.distance;
     const ny = p.dy / p.distance;
+
     const speed = ball.vx * nx + ball.vy * ny;
 
     ball.x += nx * (min - p.distance);
@@ -383,6 +632,7 @@ function collideWall(w) {
 function collideCircle(obj, isBumper = false) {
   const dx = ball.x - obj.x;
   const dy = ball.y - obj.y;
+
   const min = ball.r + obj.r;
   const d2 = dx * dx + dy * dy;
 
@@ -401,8 +651,10 @@ function collideCircle(obj, isBumper = false) {
     if (obj.cooldown > 0) return;
 
     obj.cooldown = 10;
+
     ball.vx = nx * obj.power + (Math.random() - 0.5) * 2;
     ball.vy = ny * obj.power;
+
     obj.flash = 12;
 
     addScore(obj.points);
@@ -432,7 +684,12 @@ function collideFlipper(pivot, angle, pressed, side) {
   const end = getFlipperEnd(pivot, angle);
 
   const p = distanceToSegment(
-    ball.x, ball.y, pivot.x, pivot.y, end.x, end.y
+    ball.x,
+    ball.y,
+    pivot.x,
+    pivot.y,
+    end.x,
+    end.y
   );
 
   const min = ball.r + flipperRadius;
@@ -448,7 +705,11 @@ function collideFlipper(pivot, angle, pressed, side) {
   const speed = ball.vx * nx + ball.vy * ny;
 
   if (pressed && ball.flipperLock <= 0) {
-    ball.vy = -Math.max(14, Math.abs(ball.vy) * 1.35 + 5);
+    ball.vy = -Math.max(
+      14,
+      Math.abs(ball.vy) * 1.35 + 5
+    );
+
     ball.vx += side * 3.2;
 
     if (Math.abs(ball.x - pivot.x) > 40) {
@@ -456,6 +717,7 @@ function collideFlipper(pivot, angle, pressed, side) {
     }
 
     ball.flipperLock = 7;
+
     soundEffect("flipper");
   } else if (speed < 0) {
     ball.vx -= 1.7 * speed * nx;
@@ -471,10 +733,13 @@ function updateFlippers() {
   rightAngle += (rt - rightAngle) * 0.32;
 }
 
-/* ACTUALIZACIÓN */
+/* =========================
+   ACTUALIZACIÓN DEL JUEGO
+========================= */
 
 function update() {
   frame++;
+
   updateFlippers();
 
   bumpers.forEach(b => {
@@ -488,10 +753,18 @@ function update() {
 
   if (!playing || !ball.launched) return;
 
-  if (ball.flipperLock > 0) ball.flipperLock--;
+  if (ball.flipperLock > 0) {
+    ball.flipperLock--;
+  }
 
-  ball.trail.push({x: ball.x, y: ball.y});
-  if (ball.trail.length > 7) ball.trail.shift();
+  ball.trail.push({
+    x: ball.x,
+    y: ball.y
+  });
+
+  if (ball.trail.length > 7) {
+    ball.trail.shift();
+  }
 
   ball.vy += 0.23;
   ball.vx *= 0.998;
@@ -506,19 +779,58 @@ function update() {
 
     walls.forEach(collideWall);
 
+    /* Física especial del carril de lanzamiento */
+
+    if (ball.inLaunchLane) {
+      if (ball.x < 562) {
+        ball.x = 562;
+        ball.vx = Math.abs(ball.vx) * 0.5;
+      }
+
+      if (ball.x > 580) {
+        ball.x = 580;
+        ball.vx = -Math.abs(ball.vx) * 0.5;
+      }
+
+      if (ball.y <= 132) {
+        ball.inLaunchLane = false;
+
+        ball.x = 530;
+        ball.y = 135;
+
+        ball.vx = -4.8;
+        ball.vy = 1.5;
+
+        ball.trail = [];
+      }
+
+      continue;
+    }
+
     bumpers.forEach(b => collideCircle(b, true));
     targets.forEach(t => collideCircle(t, false));
 
-    collideFlipper(leftPivot, leftAngle, leftPressed, -1);
-    collideFlipper(rightPivot, rightAngle, rightPressed, 1);
+    collideFlipper(
+      leftPivot,
+      leftAngle,
+      leftPressed,
+      -1
+    );
+
+    collideFlipper(
+      rightPivot,
+      rightAngle,
+      rightPressed,
+      1
+    );
 
     if (ball.x < 50) {
       ball.x = 50;
       ball.vx = Math.abs(ball.vx) * 0.85;
     }
 
-    if (ball.x > 550) {
-      ball.x = 550;
+    if (ball.x > 540) {
+      ball.x = 540;
       ball.vx = -Math.abs(ball.vx) * 0.85;
     }
 
@@ -527,24 +839,48 @@ function update() {
       ball.vy = Math.abs(ball.vy) * 0.8;
     }
 
+    /* Única zona de pérdida: centro de las paletas */
+
     if (ball.y + ball.r >= 835) {
       if (ball.x > 265 && ball.x < 335) {
         endBall();
         return;
       } else {
         ball.y = 835 - ball.r;
-        ball.vy = -Math.max(4, Math.abs(ball.vy) * 0.75);
+        ball.vy = -Math.max(
+          4,
+          Math.abs(ball.vy) * 0.75
+        );
       }
     }
 
     if (ball.y > 870) {
       ball.y = 870;
-      ball.vy = -Math.max(4, Math.abs(ball.vy) * 0.7);
+      ball.vy = -Math.max(
+        4,
+        Math.abs(ball.vy) * 0.7
+      );
     }
+  }
+
+  /* Detección de bolita trabada */
+
+  const currentSpeed = Math.hypot(ball.vx, ball.vy);
+
+  if (currentSpeed < 0.45) {
+    stuckFrames++;
+  } else {
+    stuckFrames = 0;
+  }
+
+  if (stuckFrames >= 180) {
+    document.getElementById("stuckPrompt").hidden = false;
   }
 }
 
-/* DIBUJO */
+/* =========================
+   DIBUJO DEL TABLERO
+========================= */
 
 function drawBackground() {
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -564,11 +900,50 @@ function drawBackground() {
   ctx.strokeRect(115, 55, 370, 770);
 }
 
+function drawLaunchLane() {
+  ctx.save();
+
+  const gradient = ctx.createLinearGradient(550, 0, 590, 0);
+
+  gradient.addColorStop(0, "#211629");
+  gradient.addColorStop(0.5, "#493047");
+  gradient.addColorStop(1, "#171322");
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(552, 130, 38, 680);
+
+  ctx.strokeStyle = "#b77d3e";
+  ctx.lineWidth = 3;
+
+  ctx.beginPath();
+  ctx.moveTo(552, 130);
+  ctx.lineTo(552, 810);
+  ctx.moveTo(590, 130);
+  ctx.lineTo(590, 810);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255,220,150,0.3)";
+  ctx.lineWidth = 1;
+
+  ctx.beginPath();
+  ctx.moveTo(561, 145);
+  ctx.lineTo(561, 795);
+  ctx.stroke();
+
+  ctx.fillStyle = "#f1c36e";
+  ctx.font = "bold 10px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("LANZADOR", 571, 690);
+
+  ctx.restore();
+}
+
 function drawRails() {
   ctx.save();
 
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+
   ctx.lineWidth = 19;
   ctx.strokeStyle = "#5b301d";
   ctx.shadowColor = "#e6a43f";
@@ -587,8 +962,9 @@ function drawBumpers() {
   bumpers.forEach(b => {
     ctx.save();
 
-    const pulse = b.flash > 0 ? 1.2 :
-      1 + Math.sin(frame * 0.06) * 0.02;
+    const pulse = b.flash > 0
+      ? 1.2
+      : 1 + Math.sin(frame * 0.06) * 0.02;
 
     ctx.translate(b.x, b.y);
     ctx.scale(pulse, pulse);
@@ -605,7 +981,11 @@ function drawBumpers() {
     ctx.strokeStyle = b.color;
     ctx.stroke();
 
-    const g = ctx.createRadialGradient(-9, -10, 2, 0, 0, b.r);
+    const g = ctx.createRadialGradient(
+      -9, -10, 2,
+      0, 0, b.r
+    );
+
     g.addColorStop(0, "#fff4d2");
     g.addColorStop(0.25, b.color);
     g.addColorStop(1, "#38243b");
@@ -672,6 +1052,7 @@ function drawRamps() {
   ];
 
   ctx.save();
+
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -702,8 +1083,8 @@ function drawFlipper(pivot, angle, color) {
   const end = getFlipperEnd(pivot, angle);
 
   ctx.save();
-  ctx.lineCap = "round";
 
+  ctx.lineCap = "round";
   ctx.lineWidth = flipperRadius * 2;
   ctx.strokeStyle = "#251827";
   ctx.shadowColor = color;
@@ -721,6 +1102,7 @@ function drawFlipper(pivot, angle, color) {
 
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffe4a1";
+
   ctx.beginPath();
   ctx.arc(pivot.x, pivot.y, 13, 0, Math.PI * 2);
   ctx.fill();
@@ -732,6 +1114,7 @@ function drawDrain() {
   ctx.save();
 
   ctx.fillStyle = "#090b18";
+
   ctx.beginPath();
   ctx.moveTo(240, 835);
   ctx.lineTo(265, 805);
@@ -742,6 +1125,7 @@ function drawDrain() {
 
   ctx.strokeStyle = "#e3ae58";
   ctx.lineWidth = 4;
+
   ctx.beginPath();
   ctx.moveTo(265, 835);
   ctx.lineTo(265, 805);
@@ -755,7 +1139,14 @@ function drawDrain() {
 function drawBall() {
   ball.trail.forEach((p, i) => {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 2 + i * 0.55, 0, Math.PI * 2);
+    ctx.arc(
+      p.x,
+      p.y,
+      2 + i * 0.55,
+      0,
+      Math.PI * 2
+    );
+
     ctx.fillStyle = `rgba(255,211,123,${i / 12})`;
     ctx.fill();
   });
@@ -766,8 +1157,12 @@ function drawBall() {
   ctx.shadowBlur = 12;
 
   const g = ctx.createRadialGradient(
-    ball.x - 4, ball.y - 5, 1,
-    ball.x, ball.y, ball.r + 2
+    ball.x - 4,
+    ball.y - 5,
+    1,
+    ball.x,
+    ball.y,
+    ball.r + 2
   );
 
   g.addColorStop(0, "#ffffff");
@@ -792,7 +1187,10 @@ function drawDecorations() {
   for (let i = 0; i < 9; i++) {
     const y = 100 + i * 78;
 
-    ctx.fillStyle = frame % 40 < 20 ? "#ffcf69" : "#f18a4c";
+    ctx.fillStyle = frame % 40 < 20
+      ? "#ffcf69"
+      : "#f18a4c";
+
     ctx.shadowColor = ctx.fillStyle;
     ctx.shadowBlur = 9;
 
@@ -812,6 +1210,7 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
 
   drawBackground();
+  drawLaunchLane();
   drawDecorations();
   drawRails();
   drawRamps();
@@ -826,15 +1225,24 @@ function draw() {
 
   if (!ball.launched && playing) {
     ctx.save();
+
     ctx.fillStyle = "#fff0c7";
     ctx.font = "bold 13px Arial";
     ctx.textAlign = "center";
-    ctx.fillText("PRESIONÁ LANZAR", 300, 720);
+
+    ctx.fillText(
+      "PRESIONÁ LANZAR",
+      571,
+      735
+    );
+
     ctx.restore();
   }
 }
 
-/* BUCLE A 60 FPS */
+/* =========================
+   BUCLE DEL JUEGO
+========================= */
 
 let lastTime = null;
 let accumulator = 0;
@@ -870,14 +1278,18 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-/* CONTROLES */
+/* =========================
+   CONTROLES
+========================= */
 
 function bindHold(id, setter) {
   const el = document.getElementById(id);
+
   if (!el) return;
 
   el.addEventListener("pointerdown", e => {
     e.preventDefault();
+
     setter(true);
 
     if (el.setPointerCapture) {
@@ -892,7 +1304,10 @@ function bindHold(id, setter) {
 
   el.addEventListener("pointerup", release);
   el.addEventListener("pointercancel", release);
-  el.addEventListener("lostpointercapture", () => setter(false));
+
+  el.addEventListener("lostpointercapture", () => {
+    setter(false);
+  });
 }
 
 bindHold("leftFlipper", v => leftPressed = v);
@@ -919,20 +1334,43 @@ if (restartButton) {
   restartButton.addEventListener("click", startGame);
 }
 
+const rescueButton = document.getElementById("rescueButton");
+
+if (rescueButton) {
+  rescueButton.addEventListener("click", rescueBall);
+}
+
 window.addEventListener("keydown", e => {
-  if (e.code === "ArrowLeft" || e.code === "KeyA") leftPressed = true;
-  if (e.code === "ArrowRight" || e.code === "KeyD") rightPressed = true;
-  if (e.code === "Space") launchBall();
+  if (e.code === "ArrowLeft" || e.code === "KeyA") {
+    leftPressed = true;
+  }
+
+  if (e.code === "ArrowRight" || e.code === "KeyD") {
+    rightPressed = true;
+  }
+
+  if (e.code === "Space") {
+    launchBall();
+  }
 });
 
 window.addEventListener("keyup", e => {
-  if (e.code === "ArrowLeft" || e.code === "KeyA") leftPressed = false;
-  if (e.code === "ArrowRight" || e.code === "KeyD") rightPressed = false;
+  if (e.code === "ArrowLeft" || e.code === "KeyA") {
+    leftPressed = false;
+  }
+
+  if (e.code === "ArrowRight" || e.code === "KeyD") {
+    rightPressed = false;
+  }
 });
 
-/* INICIO */
+/* =========================
+   INICIO
+========================= */
 
 createSoundButton();
+updateLivesDisplay();
 resetBall();
 draw();
+
 requestAnimationFrame(gameLoop);
