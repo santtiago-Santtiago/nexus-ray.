@@ -11,7 +11,6 @@ const livesElement = document.getElementById("lives");
 const startScreen = document.getElementById("startScreen");
 const gameOverScreen = document.getElementById("gameOver");
 const stuckPrompt = document.getElementById("stuckPrompt");
-
 const finalScore = document.getElementById("finalScore");
 
 const startButton = document.getElementById("startButton");
@@ -81,7 +80,7 @@ const walls = [
   [{x:80,y:590},{x:145,y:630}],
   [{x:455,y:630},{x:515,y:585}],
 
-  // Guías inferiores: conducen hacia las paletas
+  // Guías inferiores
   [{x:85,y:830},{x:205,y:770}],
   [{x:395,y:770},{x:450,y:800}]
 ];
@@ -320,7 +319,7 @@ function distanceToSegment(px,py,ax,ay,bx,by) {
   return Math.hypot(px-x,py-y);
 }
 
-// Colisión mejorada: la pelota rebota hacia el interior
+// Colisión mejorada contra las paredes
 function collideWall(a,b) {
   const dx = b.x-a.x;
   const dy = b.y-a.y;
@@ -336,8 +335,9 @@ function collideWall(a,b) {
   let ny = ball.y-closestY;
 
   const distance = Math.hypot(nx,ny);
+  const collisionRadius = ball.r+4;
 
-  if (distance >= ball.r) return;
+  if (distance >= collisionRadius) return;
 
   if (distance < 0.001) {
     const length = Math.sqrt(lengthSq);
@@ -356,13 +356,13 @@ function collideWall(a,b) {
   const dot = ball.vx*nx+ball.vy*ny;
 
   if (dot < 0) {
-    const restitution = 0.85;
+    const restitution = 0.88;
     ball.vx -= (1+restitution)*dot*nx;
     ball.vy -= (1+restitution)*dot*ny;
   }
 
-  ball.x = closestX+nx*(ball.r+0.5);
-  ball.y = closestY+ny*(ball.r+0.5);
+  ball.x = closestX+nx*(collisionRadius+0.5);
+  ball.y = closestY+ny*(collisionRadius+0.5);
 }
 
 function collideBumpers() {
@@ -464,14 +464,17 @@ function updateFlippers() {
   flippers.right.active = rightPressed;
 }
 
+// La paleta solo golpea cuando está presionada
 function collideFlipper(flipper) {
+  if (!flipper.active) return;
+
   const p = getFlipperPoints(flipper);
 
   const distance = distanceToSegment(
     ball.x,ball.y,p.x1,p.y1,p.x2,p.y2
   );
 
-  if (distance < ball.r+7 && ball.vy > -2) {
+  if (distance < ball.r+9) {
     const dx = p.x2-p.x1;
     const dy = p.y2-p.y1;
     const length = Math.hypot(dx,dy);
@@ -479,18 +482,21 @@ function collideFlipper(flipper) {
     const nx = -dy/length;
     const ny = dx/length;
 
-    const power = flipper.active ? 17 : 5;
+    const dot = ball.vx*nx+ball.vy*ny;
 
-    ball.vx += nx*power;
-    ball.vy -= Math.abs(ny*power);
-
-    if (flipper.active) {
-      ball.vy -= 7;
-      updateScore(10);
-      soundEffect("flipper");
+    if (dot < 0) {
+      ball.vx -= 1.5*dot*nx;
+      ball.vy -= 1.5*dot*ny;
     }
 
-    ball.y -= 5;
+    ball.vy -= 15;
+    ball.vx += flipper === flippers.left ? 3 : -3;
+
+    ball.x += nx*(ball.r+10-distance);
+    ball.y += ny*(ball.r+10-distance);
+
+    updateScore(10);
+    soundEffect("flipper");
   }
 }
 
@@ -510,13 +516,27 @@ function update() {
   } else {
     ball.vy += 0.19;
 
-    ball.x += ball.vx;
-    ball.y += ball.vy;
+    const speed = Math.hypot(ball.vx,ball.vy);
+    const steps = Math.max(
+      1,
+      Math.min(12,Math.ceil(speed/4))
+    );
+
+    // Movimiento en pequeños pasos para evitar
+    // que la pelota atraviese las paredes.
+    for (let i=0;i<steps;i++) {
+      ball.x += ball.vx/steps;
+      ball.y += ball.vy/steps;
+
+      for (let pass=0;pass<2;pass++) {
+        walls.forEach(wall => {
+          collideWall(wall[0],wall[1]);
+        });
+      }
+    }
 
     ball.vx *= 0.999;
     ball.vy *= 0.999;
-
-    walls.forEach(wall => collideWall(wall[0],wall[1]));
 
     collideBumpers();
     collideTargets();
@@ -530,13 +550,13 @@ function update() {
     ball.trail.shift();
   }
 
-  // Única zona de pérdida: hueco central entre las paletas
+  // Única zona de pérdida: hueco central
   if (ball.y > 825 && ball.x > 230 && ball.x < 370) {
     loseBall();
     return;
   }
 
-  // Protección por si la pelota sale completamente del tablero
+  // Protección si sale completamente del tablero
   if (
     ball.y > H+ball.r ||
     ball.x < -ball.r ||
@@ -546,9 +566,9 @@ function update() {
     return;
   }
 
-  const speed = Math.hypot(ball.vx,ball.vy);
+  const currentSpeed = Math.hypot(ball.vx,ball.vy);
 
-  if (speed < 0.35) {
+  if (currentSpeed < 0.35) {
     stuckFrames++;
   } else {
     stuckFrames = 0;
